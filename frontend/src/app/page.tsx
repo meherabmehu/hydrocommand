@@ -88,24 +88,26 @@ export default function LandingPage() {
               <div className="mt-1 text-xs text-slate-500">Official Dhaka zones</div>
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-              <div className="text-xs font-medium text-slate-500">Active Cases</div>
+              <div className="text-xs font-medium text-slate-500">Critical Sites</div>
               <div className="mt-1 text-2xl font-bold text-slate-900">
-                {summary ? summary.active_cases : "—"}
+                {summary ? summary.critical_sites_tracked : "—"}
               </div>
-              <div className="mt-1 text-xs text-slate-500">Synced with work orders</div>
+              <div className="mt-1 text-xs text-slate-500">Hospitals, schools, hubs</div>
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-              <div className="text-xs font-medium text-slate-500">Intelligence Modules</div>
-              <div className="mt-1 text-2xl font-bold text-slate-900">4 + Fusion</div>
-              <div className="mt-1 text-xs text-slate-500">Independent fallback ready</div>
+              <div className="text-xs font-medium text-slate-500">Field Crews</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900">
+                {summary ? summary.field_crews_configured : "—"}
+              </div>
+              <div className="mt-1 text-xs text-slate-500">4 AI modules + Fusion</div>
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
               <div className="text-xs font-medium text-slate-500">Operational Mode</div>
-              <div className="mt-1 text-lg font-bold text-slate-900 capitalize">
+              <div className="mt-1 text-lg font-bold text-slate-900 uppercase">
                 {summary ? summary.global_ingest_status : "Connecting..."}
               </div>
               <div className="mt-1 text-xs text-slate-500">
-                {summary ? `Clock: ${summary.replay_clock_bdt}` : "BDT (+06:00)"}
+                {summary ? `Policy: ${summary.policy_version}` : "BDT (+06:00)"}
               </div>
             </div>
           </div>

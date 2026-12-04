@@ -1,15 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import {
-  Activity,
-  AlertTriangle,
-  CheckCircle2,
-  Cpu,
-  Database,
-  RefreshCw,
-  ShieldAlert,
-} from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, Cpu, Database, RefreshCw, ShieldAlert } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { SensorBadge } from "@/components/Badges";
 import { apiFetch } from "@/lib/api";
@@ -41,8 +33,11 @@ export default function AdminHealthPage() {
     load();
   }, []);
 
-  const disabledRoles: string[] = data?.models?.disabled_roles || [];
+  const disabledRoles: string[] = Object.entries(data?.models || {})
+    .filter(([, v]: any) => v && v.status === "simulated_unavailable")
+    .map(([k]) => k);
   const readOnly: boolean = Boolean(data?.read_only_mode);
+  const tel = data?.runtime_metrics || {};
 
   const toggleRole = async (roleKey: string) => {
     setBusy(true);
@@ -76,7 +71,7 @@ export default function AdminHealthPage() {
       });
       setMsg(
         !readOnly
-          ? "Read-Only Degraded Mode ENABLED: write mutations (dispatch/case creation) return safe HTTP 503."
+          ? "Read-Only Degraded Mode ENABLED: write mutations return safe HTTP 503."
           : "Read-Only Degraded Mode disabled: normal write workflows restored."
       );
       await load();
@@ -85,31 +80,25 @@ export default function AdminHealthPage() {
     }
   };
 
-  const tel = data?.telemetry || {};
-
   return (
     <AppShell
       title="System Health & Monitoring"
       subtitle="Live database, model availability, per-DMA sensor freshness, latency telemetry, and resilience controls"
       allowedRoles={["admin"]}
       degradedBanner={
-        disabledRoles.length > 0 || readOnly
-          ? `Fault / Degraded State Active — Disabled models: ${
+        data?.overall_status === "degraded"
+          ? `System Status: DEGRADED — Disabled models: ${
               disabledRoles.length ? disabledRoles.join(", ") : "none"
-            } · Read-Only Mode: ${readOnly ? "ON" : "OFF"}`
+            } · Read-Only Mode: ${readOnly ? "ON" : "OFF"} · Global Ingest: ${data?.global_ingest_status}`
           : null
       }
     >
       <div className="space-y-6">
-        {msg && (
-          <div className="rounded-md border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs text-sky-900">
-            {msg}
-          </div>
-        )}
+        {msg && <div className="rounded-md border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs text-sky-900">{msg}</div>}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-xs text-slate-600">
-            Clock: <strong>{data?.replay_clock_bdt || "—"}</strong> · Global Ingest:{" "}
+            Clock (UTC): <strong>{data?.replay_clock || "—"}</strong> · Global Ingest:{" "}
             <strong className="uppercase">{data?.global_ingest_status || "—"}</strong>
           </div>
           <div className="flex items-center gap-2">
@@ -131,7 +120,6 @@ export default function AdminHealthPage() {
           </div>
         </div>
 
-        {/* Top Telemetry KPIs */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <div className="rounded-lg border border-slate-200 bg-white p-4">
             <div className="flex items-center justify-between text-xs text-slate-500">
@@ -139,10 +127,10 @@ export default function AdminHealthPage() {
               <Database className="h-4 w-4 text-emerald-600" />
             </div>
             <div className="mt-2 text-lg font-bold text-slate-900 uppercase">
-              {data?.database?.status || "—"}
+              {data ? (data.database_connected ? "CONNECTED" : "ERROR") : "—"}
             </div>
-            <div className="text-[11px] text-slate-500 truncate">
-              {data?.database?.engine || "SQL"} · {data?.database?.dmas_count ?? 0} DMAs
+            <div className="text-[11px] text-slate-500">
+              Overall: {data?.overall_status || "—"} · {data?.sensors?.length ?? 8} sensors
             </div>
           </div>
 
@@ -155,7 +143,7 @@ export default function AdminHealthPage() {
               {tel.p50_latency_ms ?? 0}ms / {tel.p95_latency_ms ?? 0}ms
             </div>
             <div className="text-[11px] text-slate-500">
-              {tel.total_requests ?? 0} requests · {tel.error_rate_pct ?? 0}% 5xx
+              {tel.total_requests ?? 0} reqs · {tel.error_rate_pct ?? 0}% errors
             </div>
           </div>
 
@@ -164,12 +152,8 @@ export default function AdminHealthPage() {
               <span>Active AI Modules</span>
               <Cpu className="h-4 w-4 text-sky-700" />
             </div>
-            <div className="mt-2 text-lg font-bold text-slate-900">
-              {4 - disabledRoles.length} / 4 Online
-            </div>
-            <div className="text-[11px] text-slate-500">
-              Policy: {data?.models?.policy_version || "fusion-policy-v1.2"}
-            </div>
+            <div className="mt-2 text-lg font-bold text-slate-900">{4 - disabledRoles.length} / 4 Online</div>
+            <div className="text-[11px] text-slate-500">Fallbacks triggered: {tel.fallback_activations ?? 0}</div>
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-white p-4">
@@ -177,22 +161,16 @@ export default function AdminHealthPage() {
               <span>Write Protection</span>
               <ShieldAlert className={`h-4 w-4 ${readOnly ? "text-amber-600" : "text-emerald-600"}`} />
             </div>
-            <div className="mt-2 text-lg font-bold text-slate-900">
-              {readOnly ? "Read-Only" : "Read / Write"}
-            </div>
-            <div className="text-[11px] text-slate-500">
-              Uptime: {tel.uptime_seconds ?? 0}s
-            </div>
+            <div className="mt-2 text-lg font-bold text-slate-900">{readOnly ? "Read-Only" : "Read / Write"}</div>
+            <div className="text-[11px] text-slate-500">Rejected rows: {data?.counters?.rejected_records_total ?? 0}</div>
           </div>
         </div>
 
-        {/* Interactive Resilience & Fallback Testing Panel */}
+        {/* Resilience Controls */}
         <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                Resilience &amp; Partial Failure Controls
-              </h2>
+              <h2 className="text-sm font-bold text-slate-900">Resilience &amp; Partial Failure Controls</h2>
               <p className="text-xs text-slate-500">
                 Simulate an individual intelligence module outage or read-only degraded state and verify safe fallback across the platform.
               </p>
@@ -245,36 +223,30 @@ export default function AdminHealthPage() {
           </div>
         </div>
 
-        {/* Per-DMA Sensor Freshness Table */}
+        {/* Sensor Freshness Table */}
         <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
           <div className="border-b border-slate-200 px-4 py-3 text-sm font-bold text-slate-900">
-            Per-DMA Telemetry Freshness &amp; Provenance
+            Per-DMA Telemetry Sensor Freshness
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                 <tr>
+                  <th className="px-3 py-2.5">Sensor ID</th>
                   <th className="px-3 py-2.5">DMA</th>
-                  <th className="px-3 py-2.5">Sensor Status</th>
-                  <th className="px-3 py-2.5">Latest Metric Timestamp (UTC)</th>
-                  <th className="px-3 py-2.5">Last Live At</th>
-                  <th className="px-3 py-2.5">Degraded</th>
-                  <th className="px-3 py-2.5">Data Source</th>
+                  <th className="px-3 py-2.5">Feed Status</th>
+                  <th className="px-3 py-2.5">Last Live At (UTC)</th>
+                  <th className="px-3 py-2.5">Status Updated At</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {(data?.per_dma_freshness || []).map((row: any) => (
-                  <tr key={row.dma_id}>
-                    <td className="px-3 py-2.5 font-semibold text-slate-900">
-                      {row.dma_id} <span className="font-normal text-slate-500">({row.dma_name})</span>
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <SensorBadge status={row.sensor_status} />
-                    </td>
-                    <td className="px-3 py-2.5 font-mono">{row.latest_metric_ts || "—"}</td>
-                    <td className="px-3 py-2.5 font-mono text-slate-500">{row.last_live_at || "—"}</td>
-                    <td className="px-3 py-2.5">{row.degraded_mode ? "Yes" : "No"}</td>
-                    <td className="px-3 py-2.5 text-slate-600">{row.data_source_mix}</td>
+                {(data?.sensors || []).map((row: any) => (
+                  <tr key={row.sensor_id}>
+                    <td className="px-3 py-2.5 font-mono text-slate-800">{row.sensor_id}</td>
+                    <td className="px-3 py-2.5 font-semibold text-slate-900">{row.dma_id}</td>
+                    <td className="px-3 py-2.5"><SensorBadge status={row.feed_status} /></td>
+                    <td className="px-3 py-2.5 font-mono">{row.last_live_at || "—"}</td>
+                    <td className="px-3 py-2.5 font-mono text-slate-500">{row.status_updated_at || "—"}</td>
                   </tr>
                 ))}
               </tbody>

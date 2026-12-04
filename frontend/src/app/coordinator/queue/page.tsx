@@ -2,19 +2,17 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ClipboardPlus,
-  Info,
-  RefreshCw,
-  ShieldCheck,
-} from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardPlus, Info, RefreshCw, ShieldCheck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ConfidenceBadge, PriorityBadge, SensorBadge } from "@/components/Badges";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import type { QueueItem } from "@/lib/types";
+
+function confLevel(c: number) {
+  if (c >= 0.72) return "high";
+  if (c >= 0.45) return "medium";
+  return "low";
+}
 
 function QueueInner() {
   const { user } = useAuth();
@@ -22,7 +20,7 @@ function QueueInner() {
   const params = useSearchParams();
   const initialDma = params.get("dma");
 
-  const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [queue, setQueue] = useState<any[]>([]);
   const [meta, setMeta] = useState<any>(null);
   const [selectedDmaId, setSelectedDmaId] = useState<string | null>(initialDma);
   const [loading, setLoading] = useState(true);
@@ -33,7 +31,7 @@ function QueueInner() {
   const load = async (force = false) => {
     setLoading(true);
     try {
-      const res = await apiFetch(`/api/v1/queue${force ? "?force_refresh=true" : ""}`);
+      const res = await apiFetch(`/api/v1/queue${force ? "?refresh=true" : ""}`);
       setQueue(res.queue || []);
       setMeta(res);
       if (!selectedDmaId && res.queue?.[0]?.dma_id) {
@@ -63,15 +61,21 @@ function QueueInner() {
         method: "POST",
         body: JSON.stringify({
           dma_id: selected.dma_id,
-          coordinator_note: note.trim() || `Approved from priority queue (#${selected.rank}, ${selected.cause_label})`,
-          safety_boundary_ack: true,
+          title: `Investigation: ${selected.dma_name} (${selected.issue_label})`,
+          suspected_issue: selected.suspected_issue || "physical_leak",
+          priority_level: selected.risk_level || "medium",
+          instructions:
+            note.trim() ||
+            selected.explanation?.recommended_next_step ||
+            `Opened from priority queue (#${selected.rank})`,
         }),
       });
       setNote("");
       setMessage({
         type: "ok",
-        text: `Case ${res.case_id} created in 'reviewed' state. Proceed to Cases & Crews to assign a crew.`,
+        text: `Case ${res.case_id} created in '${res.status}' state. Proceed to Cases & Crews to review and dispatch.`,
       });
+      await load(true);
     } catch (err: any) {
       setMessage({ type: "err", text: err?.detail || "Could not create case" });
     } finally {
@@ -85,8 +89,8 @@ function QueueInner() {
       subtitle="Dynamic triage separating Priority Score, Leak Likelihood, and Evidence Confidence"
       allowedRoles={["coordinator", "nrw_analyst", "admin"]}
       degradedBanner={
-        meta?.any_model_degraded
-          ? `Degraded model mode active (${meta.disabled_roles.join(", ")} disabled) — fallback rules applied.`
+        meta?.disabled_roles?.length
+          ? `Degraded model mode active (${meta.disabled_roles.join(", ")} disabled) — safe fallback rules applied.`
           : null
       }
     >
@@ -101,10 +105,7 @@ function QueueInner() {
           >
             <span>{message.text}</span>
             {message.type === "ok" && (
-              <button
-                onClick={() => router.push("/coordinator/cases")}
-                className="font-semibold underline shrink-0"
-              >
+              <button onClick={() => router.push("/coordinator/cases")} className="font-semibold underline shrink-0">
                 Open Cases →
               </button>
             )}
@@ -113,7 +114,7 @@ function QueueInner() {
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
           <div>
-            Clock: <strong>{meta?.replay_clock_bdt || "—"}</strong> · Active Scenarios:{" "}
+            Clock (UTC): <strong>{meta?.replay_clock || "—"}</strong> · Active Scenarios:{" "}
             <strong>{meta?.active_scenarios?.length ? meta.active_scenarios.join(", ") : "Baseline"}</strong>
           </div>
           <button
@@ -126,7 +127,6 @@ function QueueInner() {
         </div>
 
         <div className="grid gap-5 lg:grid-cols-12">
-          {/* Left: Ranked Table */}
           <div className="lg:col-span-7 overflow-hidden rounded-lg border border-slate-200 bg-white">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -148,9 +148,7 @@ function QueueInner() {
                       <tr
                         key={item.dma_id}
                         onClick={() => setSelectedDmaId(item.dma_id)}
-                        className={`cursor-pointer transition-colors ${
-                          active ? "bg-sky-50" : "hover:bg-slate-50"
-                        }`}
+                        className={`cursor-pointer transition-colors ${active ? "bg-sky-50" : "hover:bg-slate-50"}`}
                       >
                         <td className="px-3 py-3 font-bold text-slate-900">{item.rank}</td>
                         <td className="px-3 py-3">
@@ -158,19 +156,19 @@ function QueueInner() {
                           <div className="text-[11px] text-slate-500">{item.dma_name}</div>
                         </td>
                         <td className="px-3 py-3">
-                          <PriorityBadge level={item.priority_level} score={item.priority_score} />
+                          <PriorityBadge level={item.risk_level} score={item.operational_priority} />
                         </td>
                         <td className="px-3 py-3 font-semibold text-slate-800">
-                          {Math.round(item.leak_likelihood * 100)}%
+                          {Math.round((item.leak_likelihood || 0) * 100)}%
                         </td>
                         <td className="px-3 py-3">
-                          <ConfidenceBadge level={item.confidence_level} value={item.confidence} />
+                          <ConfidenceBadge level={confLevel(item.confidence)} value={item.confidence} />
                         </td>
                         <td className="px-3 py-3">
-                          <SensorBadge status={item.sensor_status} />
+                          <SensorBadge status={item.data_freshness?.feed_status || "live"} />
                         </td>
                         <td className="px-3 py-3">
-                          <div className="font-medium text-slate-800">{item.cause_label}</div>
+                          <div className="font-medium text-slate-800">{item.issue_label}</div>
                           {item.conflict_detected && (
                             <span className="text-[11px] font-medium text-amber-700">Conflict flagged</span>
                           )}
@@ -183,33 +181,33 @@ function QueueInner() {
             </div>
           </div>
 
-          {/* Right: Full Evidence Breakdown */}
           <div className="lg:col-span-5 rounded-lg border border-slate-200 bg-white p-5 space-y-4">
             {selected ? (
               <>
                 <div className="border-b border-slate-200 pb-3">
                   <div className="text-xs text-slate-500">
-                    Rank #{selected.rank} · {selected.zone} · Policy {selected.policy_version}
+                    Rank #{selected.rank} · Zone {selected.zone_code} · Policy {meta?.policy_version || "v1.2"}
                   </div>
                   <h2 className="text-base font-bold text-slate-900">
                     {selected.dma_id} — {selected.dma_name}
                   </h2>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    <PriorityBadge level={selected.priority_level} score={selected.priority_score} />
-                    <ConfidenceBadge level={selected.confidence_level} value={selected.confidence} />
-                    <SensorBadge status={selected.sensor_status} />
+                    <PriorityBadge level={selected.risk_level} score={selected.operational_priority} />
+                    <ConfidenceBadge level={confLevel(selected.confidence)} value={selected.confidence} />
+                    <SensorBadge status={selected.data_freshness?.feed_status || "live"} />
                   </div>
                 </div>
 
-                {/* Plain Summary */}
-                <div className="text-xs leading-relaxed text-slate-700">{selected.evidence_summary_en}</div>
+                <div className="text-xs leading-relaxed text-slate-700">
+                  {selected.explanation?.plain_summary}
+                </div>
 
-                {/* Conflict / Degraded Callouts */}
                 {selected.conflict_detected && (
                   <div className="flex items-start gap-2 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                     <div>
-                      <strong>Conflicting Signals:</strong> {selected.conflict_summary}
+                      <strong>Conflicting Signals:</strong>{" "}
+                      {selected.conflict_summary || selected.explanation?.conflicting_evidence?.[0] || "Telemetry vs reports disagree."}
                     </div>
                   </div>
                 )}
@@ -218,74 +216,72 @@ function QueueInner() {
                   <div className="flex items-start gap-2 rounded border border-slate-300 bg-slate-100 p-3 text-xs text-slate-800">
                     <Info className="h-4 w-4 shrink-0 mt-0.5" />
                     <div>
-                      <strong>Degraded Mode:</strong> {selected.degraded_reason}
+                      <strong>Degraded Mode:</strong> Telemetry is {selected.data_freshness?.feed_status}; confidence is capped and human verification is required.
                     </div>
                   </div>
                 )}
 
-                {/* Uncertainty & Freshness */}
                 <div className="rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
                   <div>
-                    <strong>Uncertainty &amp; Freshness:</strong> {selected.uncertainty_note}
+                    <strong>Uncertainty &amp; Freshness:</strong>{" "}
+                    {selected.explanation?.uncertainty_note || "Standard sensor freshness."}
                   </div>
                   <div className="mt-1 text-[11px] text-slate-500">
-                    Latest Sensor Timestamp (UTC): {selected.latest_metric_ts || "None"} · Source:{" "}
-                    {selected.data_source_mix}
+                    Latest Sensor Timestamp (UTC): {selected.data_freshness?.latest_metric_ts || "None"} · Staleness:{" "}
+                    {selected.data_freshness?.staleness_minutes ?? 0} min
                   </div>
                 </div>
 
-                {/* Contributing Factors */}
-                <div>
-                  <div className="text-xs font-bold text-slate-900">Contributing Factors</div>
-                  <div className="mt-1.5 space-y-1.5">
-                    {selected.contributing_factors.map((f, i) => (
-                      <div key={i} className="rounded border border-slate-200 px-3 py-2 text-xs">
-                        <div className="flex items-center justify-between font-semibold text-slate-800">
-                          <span>{f.signal}</span>
-                          <span className="text-sky-800">{f.value}</span>
-                        </div>
-                        <div className="mt-0.5 text-[11px] text-slate-500">{f.detail}</div>
-                      </div>
-                    ))}
+                {selected.explanation?.supporting_evidence?.length > 0 && (
+                  <div>
+                    <div className="text-xs font-bold text-slate-900">Contributing Factors</div>
+                    <ul className="mt-1.5 space-y-1.5 text-xs">
+                      {selected.explanation.supporting_evidence.map((f: any, i: number) => (
+                        <li key={i} className="rounded border border-slate-200 px-3 py-2 text-slate-700">
+                          {typeof f === "string" ? f : `${f.factor || f.signal}: ${f.detail || f.value}`}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                </div>
+                )}
 
-                {/* Alternative Explanations */}
-                <div>
-                  <div className="text-xs font-bold text-slate-900">Alternative Explanations</div>
-                  <ul className="mt-1 list-disc pl-4 space-y-1 text-xs text-slate-600">
-                    {selected.alternative_explanations.map((alt, idx) => (
-                      <li key={idx}>{alt}</li>
-                    ))}
-                  </ul>
-                </div>
+                {selected.explanation?.alternative_explanations?.length > 0 && (
+                  <div>
+                    <div className="text-xs font-bold text-slate-900">Alternative Explanations</div>
+                    <ul className="mt-1 list-disc pl-4 space-y-1 text-xs text-slate-600">
+                      {selected.explanation.alternative_explanations.map((alt: string, idx: number) => (
+                        <li key={idx}>{alt}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
-                {/* Recommended Crew */}
                 {selected.recommended_crew && (
                   <div className="rounded border border-sky-200 bg-sky-50/70 p-3 text-xs">
                     <div className="font-bold text-sky-900">
                       Recommended Crew Fit: {selected.recommended_crew.crew_id} ({selected.recommended_crew.crew_name})
                     </div>
                     <div className="mt-1 text-sky-800">
-                      Shift: {selected.recommended_crew.shift} · Zone Match:{" "}
-                      {selected.recommended_crew.zone_match ? "Yes" : "Cross-zone"} · Skills:{" "}
-                      {selected.recommended_crew.skills.join(", ")}
+                      Shift: {selected.recommended_crew.shift} · Type: {selected.recommended_crew.crew_type}
                     </div>
                   </div>
                 )}
 
-                {/* Bangla Alert */}
-                <div className="rounded border border-slate-200 bg-slate-50 p-3 text-xs">
-                  <div className="font-bold text-slate-800">Bangla Operational Alert</div>
-                  <p className="mt-1 leading-relaxed text-slate-700">{selected.alert_bn}</p>
-                </div>
+                {selected.explanation?.bangla_alert && (
+                  <div className="rounded border border-slate-200 bg-slate-50 p-3 text-xs">
+                    <div className="font-bold text-slate-800">Bangla Operational Alert</div>
+                    <p className="mt-1 leading-relaxed text-slate-700">{selected.explanation.bangla_alert}</p>
+                  </div>
+                )}
 
-                {/* Human Approval Action */}
                 <div className="border-t border-slate-200 pt-3">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
                     <ShieldCheck className="h-4 w-4 text-emerald-600" /> Human Decision Boundary
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-500">{selected.safety_boundary_note}</p>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {selected.explanation?.safety_boundary ||
+                      "Decision-support only: no automatic valve control, billing changes, or unapproved dispatch."}
+                  </p>
 
                   {canCreateCase ? (
                     <div className="mt-3 space-y-2">
@@ -293,7 +289,7 @@ function QueueInner() {
                         rows={2}
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
-                        placeholder="Optional coordinator review note before opening case..."
+                        placeholder="Optional coordinator review instructions before opening case..."
                         className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs focus:border-sky-600 focus:outline-none"
                       />
                       <button
@@ -302,7 +298,7 @@ function QueueInner() {
                         className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-sky-700 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-800 disabled:opacity-60"
                       >
                         <ClipboardPlus className="h-4 w-4" />
-                        {creating ? "Creating Case..." : `Approve & Open Case for ${selected.dma_id}`}
+                        {creating ? "Creating Case..." : `Open Investigation Case for ${selected.dma_id}`}
                       </button>
                     </div>
                   ) : (

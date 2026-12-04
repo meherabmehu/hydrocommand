@@ -3,45 +3,25 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Layers, WifiOff } from "lucide-react";
 
-interface MapDma {
-  dma_id: string;
-  name: string;
-  zone: string;
-  has_official_polygon: boolean;
-  geometry_provenance: string;
-  geometry: any;
-  centroid: { lat: number; lon: number };
-  priority_score: number;
-  priority_level: string;
-  leak_likelihood: number;
-  confidence: number;
-  likely_cause: string;
-  cause_label: string;
-  sensor_status: string;
-  conflict_detected: boolean;
-  degraded_mode: boolean;
-  recommended_action: string;
-}
-
-const PRIORITY_COLORS: Record<string, string> = {
+const RISK_COLORS: Record<string, string> = {
   urgent: "#dc2626",
-  high: "#d97706",
-  medium: "#0284c7",
+  high: "#dc2626",
+  medium: "#d97706",
   low: "#059669",
 };
 
 export function DmaLeafletMap({
   dmas,
-  reports,
+  criticalSites,
   selectedDmaId,
   onSelectDma,
-  showReports,
+  showSites,
 }: {
-  dmas: MapDma[];
-  reports: any[];
+  dmas: any[];
+  criticalSites: any[];
   selectedDmaId: string | null;
   onSelectDma: (dmaId: string) => void;
-  showReports: boolean;
+  showSites: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
@@ -49,7 +29,6 @@ export function DmaLeafletMap({
   const [offlineMode, setOfflineMode] = useState(false);
   const [tileErrors, setTileErrors] = useState(0);
 
-  // Initialize Leaflet map
   useEffect(() => {
     if (offlineMode || !containerRef.current || mapRef.current) return;
     let cancelled = false;
@@ -71,9 +50,7 @@ export function DmaLeafletMap({
       tiles.on("tileerror", () => {
         errCount += 1;
         setTileErrors(errCount);
-        if (errCount >= 4) {
-          setOfflineMode(true);
-        }
+        if (errCount >= 4) setOfflineMode(true);
       });
 
       tiles.addTo(map);
@@ -91,7 +68,6 @@ export function DmaLeafletMap({
     };
   }, [offlineMode]);
 
-  // Render DMA polygons, centroid markers, and report pins
   useEffect(() => {
     if (offlineMode || !mapRef.current || !layerGroupRef.current) return;
     import("leaflet").then((L) => {
@@ -100,11 +76,13 @@ export function DmaLeafletMap({
       group.clearLayers();
 
       dmas.forEach((d) => {
-        const color = PRIORITY_COLORS[d.priority_level] || "#0284c7";
+        const color = RISK_COLORS[d.risk_level] || "#0284c7";
         const isSelected = d.dma_id === selectedDmaId;
+        const hasPoly = d.boundary_source === "official_geojson" && d.boundary_geojson?.type === "Polygon";
+        const feedStatus = d.data_freshness?.feed_status || "live";
 
-        if (d.has_official_polygon && d.geometry?.type === "Polygon") {
-          const coords = d.geometry.coordinates[0].map((c: number[]) => [c[1], c[0]] as [number, number]);
+        if (hasPoly) {
+          const coords = d.boundary_geojson.coordinates[0].map((c: number[]) => [c[1], c[0]] as [number, number]);
           const poly = L.polygon(coords, {
             color,
             weight: isSelected ? 4 : 2,
@@ -113,53 +91,50 @@ export function DmaLeafletMap({
             dashArray: d.degraded_mode ? "6 4" : undefined,
           });
           poly.bindTooltip(
-            `<strong>${d.dma_id}</strong> (${d.name})<br/>Priority: ${d.priority_score} (${d.priority_level})<br/>Sensor: ${d.sensor_status}<br/><em>Official Polygon</em>`,
+            `<strong>${d.dma_id}</strong> (${d.name})<br/>Priority: ${d.operational_priority} (${d.risk_level})<br/>Sensor: ${feedStatus}<br/><em>Official Polygon</em>`,
             { sticky: true }
           );
           poly.on("click", () => onSelectDma(d.dma_id));
           poly.addTo(group);
         }
 
-        // Centroid circle marker for every DMA
-        const radius = isSelected ? 11 : 8;
-        const marker = L.circleMarker([d.centroid.lat, d.centroid.lon], {
-          radius,
-          color: isSelected ? "#0f172a" : "#ffffff",
-          weight: isSelected ? 3 : 2,
-          fillColor: color,
-          fillOpacity: 0.92,
-        });
-        marker.bindTooltip(
-          `<strong>${d.dma_id}</strong> — ${d.name}<br/>Priority: ${d.priority_score} | Conf: ${Math.round(
-            d.confidence * 100
-          )}%<br/>Cause: ${d.cause_label}<br/>Geometry: ${
-            d.has_official_polygon ? "Official Polygon" : "Centroid Marker (No Official Polygon)"
-          }`
-        );
-        marker.on("click", () => onSelectDma(d.dma_id));
-        marker.addTo(group);
+        if (typeof d.centroid_lat === "number" && typeof d.centroid_lon === "number") {
+          const marker = L.circleMarker([d.centroid_lat, d.centroid_lon], {
+            radius: isSelected ? 11 : 8,
+            color: isSelected ? "#0f172a" : "#ffffff",
+            weight: isSelected ? 3 : 2,
+            fillColor: color,
+            fillOpacity: 0.92,
+          });
+          marker.bindTooltip(
+            `<strong>${d.dma_id}</strong> — ${d.name}<br/>Priority: ${d.operational_priority} | Conf: ${Math.round(
+              (d.confidence || 0) * 100
+            )}%<br/>Cause: ${d.issue_label}<br/>Geometry: ${
+              hasPoly ? "Official Polygon" : "Centroid Marker (No Official Polygon)"
+            }`
+          );
+          marker.on("click", () => onSelectDma(d.dma_id));
+          marker.addTo(group);
+        }
       });
 
-      if (showReports) {
-        reports.forEach((r) => {
-          if (typeof r.lat !== "number" || typeof r.lon !== "number") return;
-          const pin = L.circleMarker([r.lat, r.lon], {
-            radius: 4.5,
+      if (showSites) {
+        criticalSites.forEach((s) => {
+          if (typeof s.lat !== "number" || typeof s.lon !== "number") return;
+          const pin = L.circleMarker([s.lat, s.lon], {
+            radius: 5,
             color: "#0f172a",
-            weight: 1,
+            weight: 1.5,
             fillColor: "#0ea5e9",
-            fillOpacity: 0.85,
+            fillOpacity: 0.9,
           });
-          pin.bindTooltip(
-            `<strong>Report ${r.report_id}</strong> (${r.dma_id})<br/>${r.category} · ${r.location_desc || ""}`
-          );
+          pin.bindTooltip(`<strong>${s.name}</strong> (${s.site_type})<br/>DMA: ${s.dma_id}`);
           pin.addTo(group);
         });
       }
     });
-  }, [dmas, reports, selectedDmaId, showReports, offlineMode, onSelectDma]);
+  }, [dmas, criticalSites, selectedDmaId, showSites, offlineMode, onSelectDma]);
 
-  // Offline / Schematic Fallback SVG (coordinate-accurate Dhaka projection)
   const renderOfflineSvg = () => {
     const minLat = 23.69;
     const maxLat = 23.89;
@@ -174,7 +149,6 @@ export function DmaLeafletMap({
           <WifiOff className="h-3.5 w-3.5" /> Offline Coordinate Schematic (OSM tiles unavailable or toggled)
         </div>
         <svg viewBox="0 0 800 460" className="h-full w-full">
-          {/* Subtle lat/lon reference grid */}
           {[100, 200, 300, 400, 500, 600, 700].map((x) => (
             <line key={x} x1={x} y1={0} x2={x} y2={460} stroke="#e2e8f0" strokeWidth={1} />
           ))}
@@ -182,13 +156,12 @@ export function DmaLeafletMap({
             <line key={y} x1={0} y1={y} x2={800} y2={y} stroke="#e2e8f0" strokeWidth={1} />
           ))}
 
-          {/* Official Polygons */}
           {dmas.map((d) => {
-            if (!d.has_official_polygon || d.geometry?.type !== "Polygon") return null;
-            const pts = d.geometry.coordinates[0]
+            if (d.boundary_source !== "official_geojson" || d.boundary_geojson?.type !== "Polygon") return null;
+            const pts = d.boundary_geojson.coordinates[0]
               .map((c: number[]) => `${toX(c[0]).toFixed(1)},${toY(c[1]).toFixed(1)}`)
               .join(" ");
-            const color = PRIORITY_COLORS[d.priority_level] || "#0284c7";
+            const color = RISK_COLORS[d.risk_level] || "#0284c7";
             const isSelected = d.dma_id === selectedDmaId;
             return (
               <polygon
@@ -204,34 +177,21 @@ export function DmaLeafletMap({
             );
           })}
 
-          {/* Report Pins */}
-          {showReports &&
-            reports.map((r) =>
-              typeof r.lat === "number" && typeof r.lon === "number" ? (
-                <circle
-                  key={r.report_id}
-                  cx={toX(r.lon)}
-                  cy={toY(r.lat)}
-                  r={4}
-                  fill="#0ea5e9"
-                  stroke="#0f172a"
-                  strokeWidth={0.8}
-                />
+          {showSites &&
+            criticalSites.map((s) =>
+              typeof s.lat === "number" && typeof s.lon === "number" ? (
+                <circle key={s.site_id} cx={toX(s.lon)} cy={toY(s.lat)} r={4.5} fill="#0ea5e9" stroke="#0f172a" strokeWidth={1} />
               ) : null
             )}
 
-          {/* DMA Centroid Markers */}
           {dmas.map((d) => {
-            const cx = toX(d.centroid.lon);
-            const cy = toY(d.centroid.lat);
-            const color = PRIORITY_COLORS[d.priority_level] || "#0284c7";
+            if (typeof d.centroid_lat !== "number" || typeof d.centroid_lon !== "number") return null;
+            const cx = toX(d.centroid_lon);
+            const cy = toY(d.centroid_lat);
+            const color = RISK_COLORS[d.risk_level] || "#0284c7";
             const isSelected = d.dma_id === selectedDmaId;
             return (
-              <g
-                key={d.dma_id}
-                className="cursor-pointer"
-                onClick={() => onSelectDma(d.dma_id)}
-              >
+              <g key={d.dma_id} className="cursor-pointer" onClick={() => onSelectDma(d.dma_id)}>
                 <circle
                   cx={cx}
                   cy={cy}
@@ -240,14 +200,8 @@ export function DmaLeafletMap({
                   stroke={isSelected ? "#0f172a" : "#ffffff"}
                   strokeWidth={isSelected ? 3 : 2}
                 />
-                <text
-                  x={cx + 12}
-                  y={cy + 4}
-                  fontSize="11"
-                  fontWeight={isSelected ? "700" : "600"}
-                  fill="#0f172a"
-                >
-                  {d.dma_id} ({d.priority_score})
+                <text x={cx + 12} y={cy + 4} fontSize="11" fontWeight={isSelected ? "700" : "600"} fill="#0f172a">
+                  {d.dma_id} ({d.operational_priority})
                 </text>
               </g>
             );
@@ -262,21 +216,16 @@ export function DmaLeafletMap({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-            <span className="h-2.5 w-2.5 rounded-full bg-red-600" /> Urgent
+            <span className="h-2.5 w-2.5 rounded-full bg-red-600" /> High Risk
           </span>
           <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> High
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Medium Risk
           </span>
           <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-            <span className="h-2.5 w-2.5 rounded-full bg-sky-600" /> Medium
-          </span>
-          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" /> Low
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" /> Low Risk
           </span>
           <span className="text-slate-400">|</span>
-          <span className="text-slate-500">
-            Polygons: Official GeoJSON (GUL-014, MDP-007) · Markers: Centroids
-          </span>
+          <span className="text-slate-500">Polygons: Official GeoJSON (GUL-014, MDP-007) · Markers: Centroids</span>
         </div>
         <button
           type="button"
@@ -288,14 +237,10 @@ export function DmaLeafletMap({
         </button>
       </div>
 
-      {offlineMode ? (
-        renderOfflineSvg()
-      ) : (
-        <div ref={containerRef} className="h-[460px] w-full" />
-      )}
+      {offlineMode ? renderOfflineSvg() : <div ref={containerRef} className="h-[460px] w-full" />}
       {tileErrors > 0 && !offlineMode && (
         <div className="border-t border-slate-200 bg-slate-50 px-4 py-1.5 text-[11px] text-slate-500">
-          Some OpenStreetMap tiles are slow to load; use &ldquo;Offline Schematic View&rdquo; at any time.
+          Some OpenStreetMap tiles failed to load; use &ldquo;Offline Schematic View&rdquo; at any time.
         </div>
       )}
     </div>

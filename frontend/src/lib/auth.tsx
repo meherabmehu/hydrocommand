@@ -58,7 +58,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (username: string, password: string) => {
     const res = await apiFetch<{ access_token: string; user: AuthUser }>(
       "/api/v1/auth/login",
-      { method: "POST", body: JSON.stringify({ username, password }) },
+      { method: "POST", body: JSON.stringify({ identifier: username, password }) },
       false
     );
     saveAuthSession(res.access_token, res.user);

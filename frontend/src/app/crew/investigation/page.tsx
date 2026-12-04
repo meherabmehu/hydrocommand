@@ -6,31 +6,28 @@ import { AlertCircle, CheckCircle2, Play, Send } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { CaseStatusBadge } from "@/components/Badges";
 import { apiFetch } from "@/lib/api";
-import type { CaseItem } from "@/lib/types";
 
 function InvestigationInner() {
   const params = useSearchParams();
   const initialCase = params.get("case");
 
-  const [cases, setCases] = useState<CaseItem[]>([]);
+  const [cases, setCases] = useState<any[]>([]);
   const [selectedId, setSelectedId] = useState<string>(initialCase || "");
-  const [outcome, setOutcome] = useState("confirmed_leak");
-  const [verifiedCause, setVerifiedCause] = useState("distribution_main_leak");
-  const [pressure, setPressure] = useState("1.8");
-  const [estLoss, setEstLoss] = useState("145");
+  const [leakFound, setLeakFound] = useState("yes");
+  const [pressureObs, setPressureObs] = useState(true);
+  const [visibleWater, setVisibleWater] = useState(true);
+  const [needsMore, setNeedsMore] = useState(false);
+  const [recommendedStatus, setRecommendedStatus] = useState("completed");
   const [notes, setNotes] = useState("");
-  const [markResolved, setMarkResolved] = useState(true);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const load = async () => {
     try {
       const res = await apiFetch("/api/v1/cases");
-      const list: CaseItem[] = res.cases || [];
+      const list = res.cases || [];
       setCases(list);
-      if (!selectedId && list[0]) {
-        setSelectedId(list[0].case_id);
-      }
+      if (!selectedId && list[0]) setSelectedId(list[0].case_id);
     } catch (err: any) {
       setFeedback({ type: "err", text: err?.detail || "Could not load assigned cases" });
     }
@@ -48,9 +45,9 @@ function InvestigationInner() {
     setBusy(true);
     setFeedback(null);
     try {
-      await apiFetch(`/api/v1/cases/${selected.case_id}/status`, {
+      await apiFetch(`/api/v1/cases/${selected.case_id}/transition`, {
         method: "POST",
-        body: JSON.stringify({ status: "in_progress", note: "Crew on site conducting acoustic & pressure test" }),
+        body: JSON.stringify({ target_status: "in_progress", notes: "Crew on site conducting acoustic & pressure test" }),
       });
       setFeedback({ type: "ok", text: `Case ${selected.case_id} marked In Progress.` });
       await load();
@@ -67,23 +64,21 @@ function InvestigationInner() {
     setBusy(true);
     setFeedback(null);
     try {
-      await apiFetch(`/api/v1/cases/${selected.case_id}/findings`, {
+      const res = await apiFetch(`/api/v1/cases/${selected.case_id}/findings`, {
         method: "POST",
         body: JSON.stringify({
-          outcome,
-          verified_cause: verifiedCause || null,
-          estimated_loss_m3_day: estLoss ? Number(estLoss) : null,
-          pressure_bar_measured: pressure ? Number(pressure) : null,
+          leak_found: leakFound,
+          pressure_issue_observed: pressureObs,
+          visible_water: visibleWater,
+          additional_inspection_required: needsMore,
+          recommended_status: recommendedStatus,
           notes: notes.trim(),
-          mark_resolved: markResolved,
         }),
       });
       setNotes("");
       setFeedback({
         type: "ok",
-        text: `Field findings saved for ${selected.case_id}${
-          markResolved ? " and status synced to Resolved (ready for Coordinator closure)." : "."
-        }`,
+        text: `Field findings saved for ${selected.case_id} — case status synced to '${res.case?.status}'.`,
       });
       await load();
     } catch (err: any) {
@@ -108,16 +103,11 @@ function InvestigationInner() {
                 : "border-red-200 bg-red-50 text-red-800"
             }`}
           >
-            {feedback.type === "ok" ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-            ) : (
-              <AlertCircle className="h-4 w-4 shrink-0" />
-            )}
+            {feedback.type === "ok" ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
             <span>{feedback.text}</span>
           </div>
         )}
 
-        {/* Case Selector */}
         <div className="rounded-lg border border-slate-200 bg-white p-4">
           <label className="block text-xs font-semibold text-slate-700">Select Assigned Case</label>
           <select
@@ -153,65 +143,55 @@ function InvestigationInner() {
           )}
         </div>
 
-        {/* Finding Form */}
         {selected ? (
           <form onSubmit={submitFinding} className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
             <h2 className="text-sm font-bold text-slate-900">Record On-Site Inspection Findings</h2>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-medium text-slate-700">Inspection Outcome</label>
+                <label className="block text-xs font-medium text-slate-700">Leak Confirmed?</label>
                 <select
-                  value={outcome}
-                  onChange={(e) => setOutcome(e.target.value)}
+                  value={leakFound}
+                  onChange={(e) => setLeakFound(e.target.value)}
                   className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
                 >
-                  <option value="confirmed_leak">Confirmed Physical Leak</option>
-                  <option value="pressure_anomaly">Pressure / Valve Anomaly</option>
-                  <option value="billing_issue">Metering / Billing Artifact (No Leak)</option>
-                  <option value="false_alarm">False Alarm / Normal Demand</option>
-                  <option value="needs_excavation">Needs Heavy Excavation Crew</option>
+                  <option value="yes">Yes — Confirmed Physical Leak</option>
+                  <option value="suspected">Suspected — Acoustic Signal Only</option>
+                  <option value="no">No — False Alarm / Billing / Normal</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700">Verified Cause Detail</label>
-                <input
-                  type="text"
-                  value={verifiedCause}
-                  onChange={(e) => setVerifiedCause(e.target.value)}
-                  placeholder="e.g. 150mm main joint split"
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                />
+                <label className="block text-xs font-medium text-slate-700">Recommended Next Status</label>
+                <select
+                  value={recommendedStatus}
+                  onChange={(e) => setRecommendedStatus(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="completed">Completed / Resolved on Site</option>
+                  <option value="repair_needed">Repair Crew Needed</option>
+                  <option value="further_investigation">Further Investigation Required</option>
+                  <option value="escalate">Escalate to Senior Engineer</option>
+                </select>
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Measured Pressure (bar)</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={pressure}
-                  onChange={(e) => setPressure(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Estimated Loss (m³/day)</label>
-                <input
-                  type="number"
-                  step="1"
-                  value={estLoss}
-                  onChange={(e) => setEstLoss(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
+            <div className="grid gap-3 sm:grid-cols-3 text-xs">
+              <label className="flex items-center gap-2 rounded border border-slate-200 bg-slate-50 p-2.5 cursor-pointer">
+                <input type="checkbox" checked={pressureObs} onChange={(e) => setPressureObs(e.target.checked)} />
+                Pressure Drop Observed
+              </label>
+              <label className="flex items-center gap-2 rounded border border-slate-200 bg-slate-50 p-2.5 cursor-pointer">
+                <input type="checkbox" checked={visibleWater} onChange={(e) => setVisibleWater(e.target.checked)} />
+                Visible Surface Water
+              </label>
+              <label className="flex items-center gap-2 rounded border border-slate-200 bg-slate-50 p-2.5 cursor-pointer">
+                <input type="checkbox" checked={needsMore} onChange={(e) => setNeedsMore(e.target.checked)} />
+                Needs Follow-Up Check
+              </label>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">
-                Field Observations (English or বাংলা)
-              </label>
+              <label className="block text-xs font-medium text-slate-700">Field Observations (English or বাংলা)</label>
               <textarea
                 rows={3}
                 required
@@ -221,16 +201,6 @@ function InvestigationInner() {
                 className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
-
-            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={markResolved}
-                onChange={(e) => setMarkResolved(e.target.checked)}
-                className="rounded border-slate-300"
-              />
-              Mark field work as Resolved (Coordinator performs final closure)
-            </label>
 
             <button
               type="submit"
@@ -247,17 +217,16 @@ function InvestigationInner() {
           </div>
         )}
 
-        {/* History */}
         {selected && selected.findings && selected.findings.length > 0 && (
           <div className="rounded-lg border border-slate-200 bg-white p-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Previous Logs for {selected.case_id}
             </h3>
             <div className="mt-2 space-y-2">
-              {selected.findings.map((f) => (
+              {selected.findings.map((f: any) => (
                 <div key={f.id} className="rounded border border-slate-200 bg-slate-50 p-3 text-xs">
                   <div className="font-semibold text-slate-800">
-                    {f.outcome.replace("_", " ")} · {f.crew_id}
+                    Leak: {f.leak_found} · Recommended: {f.recommended_status} · {f.crew_id}
                   </div>
                   <p className="mt-1 text-slate-700">{f.notes}</p>
                 </div>

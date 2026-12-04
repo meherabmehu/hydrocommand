@@ -1,15 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Download,
-  FileCheck2,
-  Play,
-  RefreshCw,
-  Upload,
-} from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, FileCheck2, Play, RefreshCw, Upload } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, getStoredToken } from "@/lib/api";
 
@@ -17,7 +9,7 @@ export default function AdminIngestionPage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [datasetType, setDatasetType] = useState("dma_metrics");
+  const [entityType, setEntityType] = useState("dma_metrics");
   const [file, setFile] = useState<File | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -59,15 +51,13 @@ export default function AdminIngestionPage() {
     setFeedback(null);
     try {
       const form = new FormData();
+      form.append("entity_type", entityType);
       form.append("file", file);
-      const res = await apiFetch(
-        `/api/v1/admin/ingestion/upload?dataset_type=${encodeURIComponent(datasetType)}`,
-        { method: "POST", body: form }
-      );
+      const res = await apiFetch("/api/v1/admin/ingestion/upload", { method: "POST", body: form });
       setFile(null);
       setFeedback({
         type: "ok",
-        text: `Uploaded ${res.source_file}: ${res.accepted_rows} accepted, ${res.rejected_rows} rejected (status: ${res.status}).`,
+        text: `Uploaded ${res.source_name}: ${res.accepted_rows} accepted, ${res.rejected_rows} rejected (${res.status}).`,
       });
       await load();
     } catch (err: any) {
@@ -92,6 +82,8 @@ export default function AdminIngestionPage() {
     URL.revokeObjectURL(url);
   };
 
+  const prov = data?.provenance_counts || {};
+
   return (
     <AppShell
       title="Data Ingestion & Validation"
@@ -107,14 +99,32 @@ export default function AdminIngestionPage() {
                 : "border-red-200 bg-red-50 text-red-800"
             }`}
           >
-            {feedback.type === "ok" ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-            ) : (
-              <AlertCircle className="h-4 w-4 shrink-0" />
-            )}
+            {feedback.type === "ok" ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
             <span>{feedback.text}</span>
           </div>
         )}
+
+        {/* Provenance Summary */}
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div className="rounded-lg border border-slate-200 bg-white p-4">
+            <div className="text-xs text-slate-500">Official Metrics</div>
+            <div className="mt-1 text-2xl font-bold text-emerald-800">{prov.official_sample_metrics ?? "—"}</div>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-4">
+            <div className="text-xs text-slate-500">Synthetic 90d Baseline</div>
+            <div className="mt-1 text-2xl font-bold text-slate-800">{prov.synthetic_baseline_metrics ?? "—"}</div>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-4">
+            <div className="text-xs text-slate-500">Scenario / Live Metrics</div>
+            <div className="mt-1 text-2xl font-bold text-sky-800">{prov.scenario_or_live_metrics ?? "—"}</div>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-4">
+            <div className="text-xs text-slate-500">Reports / Work Orders</div>
+            <div className="mt-1 text-2xl font-bold text-slate-900">
+              {prov.total_reports ?? "—"} / {prov.total_work_orders ?? "—"}
+            </div>
+          </div>
+        </div>
 
         {/* Upload + Official Invalid Sample Test */}
         <div className="grid gap-5 lg:grid-cols-12">
@@ -123,17 +133,18 @@ export default function AdminIngestionPage() {
               <Upload className="h-4 w-4 text-sky-700" /> Validate &amp; Ingest CSV File
             </div>
             <p className="text-xs text-slate-500">
-              Every row is validated against official <code>Data_Pack/schemas/</code>. Invalid rows are rejected cleanly without crashing ingestion or leaking raw secrets.
+              Every row is validated against official <code>Data_Pack/schemas/</code>. Invalid rows are rejected cleanly without crashing ingestion.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <select
-                value={datasetType}
-                onChange={(e) => setDatasetType(e.target.value)}
+                value={entityType}
+                onChange={(e) => setEntityType(e.target.value)}
                 className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium"
               >
                 <option value="dma_metrics">dma_metrics (SCADA telemetry)</option>
                 <option value="citizen_reports">citizen_reports (BN/EN complaints)</option>
                 <option value="work_orders">work_orders (Field dispatch sync)</option>
+                <option value="pressure_events">pressure_events</option>
               </select>
               <input
                 type="file"
@@ -157,7 +168,7 @@ export default function AdminIngestionPage() {
                 <FileCheck2 className="h-4 w-4 text-amber-600" /> Official Rejection Verification
               </div>
               <p className="mt-1 text-xs text-slate-500">
-                Run official <code>invalid_ingest.csv</code> (6 malformed rows: invalid DMA, negative flow, bad timestamp, out-of-range pressure) and download the sanitized report.
+                Run official <code>invalid_ingest.csv</code> (6 malformed rows) and download the sanitized CSV rejection log.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -181,9 +192,7 @@ export default function AdminIngestionPage() {
         {/* Rejected Records Table */}
         <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h2 className="text-sm font-bold text-slate-900">
-              Rejected Records ({data?.rejected_records?.length || 0})
-            </h2>
+            <h2 className="text-sm font-bold text-slate-900">Rejected Records ({data?.rejected_records?.length || 0})</h2>
             <button
               onClick={load}
               disabled={loading}
@@ -196,26 +205,24 @@ export default function AdminIngestionPage() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                 <tr>
-                  <th className="px-3 py-2">Source File</th>
+                  <th className="px-3 py-2">Run ID</th>
+                  <th className="px-3 py-2">Entity</th>
                   <th className="px-3 py-2">Row #</th>
-                  <th className="px-3 py-2">Field</th>
-                  <th className="px-3 py-2">Error Code</th>
-                  <th className="px-3 py-2">Sanitized Reason</th>
+                  <th className="px-3 py-2">Sanitized Error Reason</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {(data?.rejected_records || []).slice(0, 30).map((r: any) => (
                   <tr key={r.id}>
-                    <td className="px-3 py-2 font-mono">{r.source_file}</td>
-                    <td className="px-3 py-2">{r.row_index}</td>
-                    <td className="px-3 py-2 font-mono text-red-700">{r.field_name || "schema"}</td>
-                    <td className="px-3 py-2 font-mono">{r.error_code}</td>
-                    <td className="px-3 py-2 text-slate-700">{r.error_message}</td>
+                    <td className="px-3 py-2 font-mono">{r.run_id}</td>
+                    <td className="px-3 py-2">{r.entity_type}</td>
+                    <td className="px-3 py-2">{r.row_number}</td>
+                    <td className="px-3 py-2 text-red-800">{r.error_reason}</td>
                   </tr>
                 ))}
                 {(!data?.rejected_records || data.rejected_records.length === 0) && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
+                    <td colSpan={4} className="px-4 py-6 text-center text-slate-500">
                       No rejected rows logged yet. Click &ldquo;Test invalid_ingest.csv&rdquo; to inspect schema rejection.
                     </td>
                   </tr>
@@ -235,27 +242,27 @@ export default function AdminIngestionPage() {
               <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                 <tr>
                   <th className="px-3 py-2">Source File</th>
-                  <th className="px-3 py-2">Dataset</th>
+                  <th className="px-3 py-2">Entity</th>
                   <th className="px-3 py-2">Provenance</th>
                   <th className="px-3 py-2">Accepted / Rejected</th>
                   <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">SHA-256 (prefix)</th>
+                  <th className="px-3 py-2">Triggered By</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {(data?.runs || []).map((run: any) => (
                   <tr key={run.run_id}>
-                    <td className="px-3 py-2 font-mono font-medium text-slate-900">{run.source_file}</td>
-                    <td className="px-3 py-2">{run.dataset_type}</td>
-                    <td className="px-3 py-2 capitalize">{run.provenance}</td>
+                    <td className="px-3 py-2 font-mono font-medium text-slate-900">{run.source_name}</td>
+                    <td className="px-3 py-2">{run.entity_type}</td>
+                    <td className="px-3 py-2">{run.source_provenance}</td>
                     <td className="px-3 py-2">
                       <span className="text-emerald-700 font-semibold">{run.accepted_rows}</span> /{" "}
                       <span className={run.rejected_rows > 0 ? "text-red-700 font-semibold" : "text-slate-500"}>
                         {run.rejected_rows}
                       </span>
                     </td>
-                    <td className="px-3 py-2 capitalize">{run.status}</td>
-                    <td className="px-3 py-2 font-mono text-slate-500">{(run.checksum_sha256 || "").slice(0, 12)}</td>
+                    <td className="px-3 py-2">{run.status}</td>
+                    <td className="px-3 py-2 text-slate-500">{run.triggered_by}</td>
                   </tr>
                 ))}
               </tbody>

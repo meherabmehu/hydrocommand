@@ -7,11 +7,10 @@ import { AppShell } from "@/components/AppShell";
 import { CaseStatusBadge } from "@/components/Badges";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import type { CaseItem } from "@/lib/types";
 
 export default function CrewTasksPage() {
   const { user, lang } = useAuth();
-  const [cases, setCases] = useState<CaseItem[]>([]);
+  const [cases, setCases] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -36,9 +35,9 @@ export default function CrewTasksPage() {
     setBusyId(caseId);
     setMsg(null);
     try {
-      await apiFetch(`/api/v1/cases/${caseId}/status`, {
+      await apiFetch(`/api/v1/cases/${caseId}/transition`, {
         method: "POST",
-        body: JSON.stringify({ status: "acknowledged", note: "Field crew acknowledged dispatch on mobile" }),
+        body: JSON.stringify({ target_status: "acknowledged", notes: "Field crew acknowledged dispatch on mobile" }),
       });
       setMsg(`Task ${caseId} acknowledged.`);
       await load();
@@ -73,11 +72,7 @@ export default function CrewTasksPage() {
           </button>
         </div>
 
-        {msg && (
-          <div className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
-            {msg}
-          </div>
-        )}
+        {msg && <div className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">{msg}</div>}
 
         {loading && cases.length === 0 ? (
           <div className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-500">
@@ -88,7 +83,7 @@ export default function CrewTasksPage() {
             <ClipboardList className="mx-auto h-8 w-8 text-slate-400" />
             <div className="mt-2 text-sm font-semibold text-slate-800">No tasks currently assigned</div>
             <p className="mt-1 text-xs text-slate-500">
-              When the Control Room Coordinator assigns a case to {user?.crew_id || "your crew"}, it will appear here immediately.
+              When the Control Room Coordinator assigns a case to {user?.crew_id || "your crew"}, it appears here immediately.
             </p>
           </div>
         ) : (
@@ -102,28 +97,18 @@ export default function CrewTasksPage() {
                       <span className="text-sm font-bold text-slate-900">{c.case_id}</span>
                       <CaseStatusBadge status={c.status} />
                     </div>
-                    <div className="mt-1 text-xs text-slate-600">
-                      DMA: <strong>{c.dma_id}</strong> · Priority Score: <strong>{c.priority_score}</strong>
+                    <div className="mt-1 text-xs font-medium text-slate-800">{c.title}</div>
+                    <div className="mt-0.5 text-xs text-slate-600">
+                      DMA: <strong>{c.dma_id}</strong> ({c.dma_name}) · Priority:{" "}
+                      <strong className="capitalize">{c.priority_level}</strong>
                       {c.assigned_crew_id && ` · Crew: ${c.assigned_crew_id}`}
                     </div>
                   </div>
                 </div>
 
-                {c.cause_assessment && (
-                  <div className="mt-2 text-xs text-slate-700">
-                    <strong>Preliminary Assessment:</strong> {c.cause_assessment}
-                  </div>
-                )}
-
-                {c.coordinator_note && (
+                {c.instructions && (
                   <div className="mt-2 rounded bg-slate-50 border border-slate-200 p-2.5 text-xs text-slate-700">
-                    <strong>Coordinator Guidance:</strong> {c.coordinator_note}
-                  </div>
-                )}
-
-                {c.evidence_snapshot?.alert_bn && (
-                  <div className="mt-2 rounded bg-sky-50/70 border border-sky-200 p-2.5 text-xs text-slate-800">
-                    <strong>বাংলা নির্দেশনা:</strong> {c.evidence_snapshot.alert_bn}
+                    <strong>Coordinator Guidance:</strong> {c.instructions}
                   </div>
                 )}
 

@@ -12,11 +12,10 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { CaseStatusBadge } from "@/components/Badges";
 import { apiFetch } from "@/lib/api";
-import type { CaseItem, CrewItem } from "@/lib/types";
 
 export default function CoordinatorCasesPage() {
-  const [cases, setCases] = useState<CaseItem[]>([]);
-  const [crews, setCrews] = useState<CrewItem[]>([]);
+  const [cases, setCases] = useState<any[]>([]);
+  const [crews, setCrews] = useState<any[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [assignCrewId, setAssignCrewId] = useState<string>("");
   const [actionNote, setActionNote] = useState<string>("");
@@ -80,16 +79,12 @@ export default function CoordinatorCasesPage() {
                 : "border-red-200 bg-red-50 text-red-800"
             }`}
           >
-            {feedback.type === "ok" ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-            ) : (
-              <AlertCircle className="h-4 w-4 shrink-0" />
-            )}
+            {feedback.type === "ok" ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
             <span>{feedback.text}</span>
           </div>
         )}
 
-        {/* Crew Roster Bar */}
+        {/* Crew Roster */}
         <div className="rounded-lg border border-slate-200 bg-white p-4">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-bold text-slate-900">Field Crew Capacity &amp; Constraints</h2>
@@ -108,25 +103,23 @@ export default function CoordinatorCasesPage() {
                   <span className="font-bold text-slate-900">{cr.crew_id}</span>
                   <span
                     className={`rounded px-2 py-0.5 text-[11px] font-medium capitalize ${
-                      cr.availability === "available"
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-amber-100 text-amber-800"
+                      cr.status === "available" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
                     }`}
                   >
-                    {cr.availability}
+                    {cr.status}
                   </span>
                 </div>
-                <div className="mt-1 font-medium text-slate-700">{cr.name}</div>
+                <div className="mt-1 font-medium text-slate-700">{cr.crew_name}</div>
                 <div className="mt-1 text-slate-500">
-                  Zone: {cr.home_zone} · Shift: {cr.shift} · Active: {cr.active_case_count}/{cr.max_active_cases}
+                  Zone: {cr.base_zone_code} · Shift: {cr.shift} · Active: {cr.active_tasks?.length || 0}/{cr.max_jobs_per_shift}
                 </div>
-                <div className="mt-1 text-[11px] text-slate-500">Skills: {cr.skills.join(", ")}</div>
+                <div className="mt-1 text-[11px] text-slate-500">Type: {cr.crew_type}</div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Cases List + Detail */}
+        {/* Cases List + Controls */}
         <div className="grid gap-5 lg:grid-cols-12">
           <div className="lg:col-span-6 overflow-hidden rounded-lg border border-slate-200 bg-white">
             <div className="border-b border-slate-200 px-4 py-3 text-sm font-bold text-slate-900">
@@ -145,31 +138,25 @@ export default function CoordinatorCasesPage() {
                     <span className="font-bold text-slate-900">{c.case_id}</span>
                     <CaseStatusBadge status={c.status} />
                   </div>
+                  <div className="mt-1 font-medium text-slate-800">{c.title}</div>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-slate-600">
                     <span>DMA: <strong>{c.dma_id}</strong></span>
-                    <span>· Priority: <strong>{c.priority_score}</strong></span>
-                    {c.work_order_id && <span>· WO: {c.work_order_id}</span>}
+                    <span>· Priority: <strong className="capitalize">{c.priority_level}</strong></span>
+                    {c.wo_id && <span>· WO: {c.wo_id}</span>}
                     {c.assigned_crew_id && <span>· Crew: <strong>{c.assigned_crew_id}</strong></span>}
                   </div>
-                  {c.cause_assessment && (
-                    <div className="mt-1 text-[11px] text-slate-500">Cause: {c.cause_assessment}</div>
-                  )}
                 </button>
               ))}
-              {cases.length === 0 && (
-                <div className="p-6 text-center text-xs text-slate-500">No cases found.</div>
-              )}
             </div>
           </div>
 
-          {/* Case Controls */}
           <div className="lg:col-span-6 rounded-lg border border-slate-200 bg-white p-5 space-y-4">
             {selected ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
                   <div>
                     <div className="text-xs text-slate-500">
-                      DMA {selected.dma_id} {selected.work_order_id ? `· Synced ${selected.work_order_id}` : ""}
+                      DMA {selected.dma_id} ({selected.dma_name}) {selected.wo_id ? `· Synced ${selected.wo_id}` : ""}
                     </div>
                     <h3 className="text-base font-bold text-slate-900">{selected.case_id}</h3>
                   </div>
@@ -180,27 +167,23 @@ export default function CoordinatorCasesPage() {
                   <div className="rounded border border-slate-200 bg-slate-50 p-2.5">
                     <div className="text-slate-500">Assigned Crew</div>
                     <div className="mt-0.5 font-bold text-slate-900">
-                      {selected.assigned_crew_id || "Unassigned"}
+                      {selected.assigned_crew_id ? `${selected.assigned_crew_id} (${selected.assigned_crew_name || ""})` : "Unassigned"}
                     </div>
                   </div>
                   <div className="rounded border border-slate-200 bg-slate-50 p-2.5">
-                    <div className="text-slate-500">Human Approval</div>
-                    <div className="mt-0.5 font-bold text-slate-900">
-                      {selected.coordinator_approved ? "Coordinator Approved" : "Pending Review"}
-                    </div>
+                    <div className="text-slate-500">Suspected Issue</div>
+                    <div className="mt-0.5 font-bold text-slate-900">{selected.suspected_issue}</div>
                   </div>
                 </div>
 
-                {selected.coordinator_note && (
+                {selected.instructions && (
                   <div className="rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
-                    <strong>Coordinator Note:</strong> {selected.coordinator_note}
+                    <strong>Instructions:</strong> {selected.instructions}
                   </div>
                 )}
 
-                {/* Coordinator Actions */}
                 <div className="space-y-3 border-t border-slate-200 pt-3">
-                  <div className="text-xs font-bold text-slate-900">Coordinator Workflow Actions</div>
-
+                  <div className="text-xs font-bold text-slate-900">Coordinator Workflow Actions (Human Approval Required)</div>
                   <input
                     type="text"
                     value={actionNote}
@@ -209,7 +192,6 @@ export default function CoordinatorCasesPage() {
                     className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs focus:border-sky-600 focus:outline-none"
                   />
 
-                  {/* Assign Crew */}
                   <div className="flex flex-wrap items-center gap-2">
                     <select
                       value={assignCrewId}
@@ -218,7 +200,7 @@ export default function CoordinatorCasesPage() {
                     >
                       {crews.map((cr) => (
                         <option key={cr.crew_id} value={cr.crew_id}>
-                          {cr.crew_id} — {cr.name} ({cr.availability}, {cr.active_case_count}/{cr.max_active_cases})
+                          {cr.crew_id} — {cr.crew_name} ({cr.status}, rem cap: {cr.remaining_capacity})
                         </option>
                       ))}
                     </select>
@@ -231,7 +213,8 @@ export default function CoordinatorCasesPage() {
                               method: "POST",
                               body: JSON.stringify({
                                 crew_id: assignCrewId,
-                                note: actionNote || "Human-approved crew dispatch",
+                                instructions: actionNote || "Human-approved crew dispatch",
+                                human_approved: true,
                               }),
                             }),
                           `Assigned ${assignCrewId} to ${selected.case_id}`
@@ -243,7 +226,6 @@ export default function CoordinatorCasesPage() {
                     </button>
                   </div>
 
-                  {/* Lifecycle Buttons */}
                   <div className="flex flex-wrap gap-2">
                     {selected.status === "detected" && (
                       <button
@@ -251,9 +233,12 @@ export default function CoordinatorCasesPage() {
                         onClick={() =>
                           runAction(
                             () =>
-                              apiFetch(`/api/v1/cases/${selected.case_id}/review`, {
+                              apiFetch(`/api/v1/cases/${selected.case_id}/transition`, {
                                 method: "POST",
-                                body: JSON.stringify({ note: actionNote || "Coordinator reviewed evidence" }),
+                                body: JSON.stringify({
+                                  target_status: "reviewed",
+                                  notes: actionNote || "Coordinator reviewed evidence",
+                                }),
                               }),
                             `Marked ${selected.case_id} as reviewed`
                           )
@@ -271,11 +256,11 @@ export default function CoordinatorCasesPage() {
                           onClick={() =>
                             runAction(
                               () =>
-                                apiFetch(`/api/v1/cases/${selected.case_id}/status`, {
+                                apiFetch(`/api/v1/cases/${selected.case_id}/transition`, {
                                   method: "POST",
                                   body: JSON.stringify({
-                                    status: "escalated",
-                                    note: actionNote || "Escalated for senior engineering review",
+                                    target_status: "escalated",
+                                    notes: actionNote || "Escalated for engineering review",
                                   }),
                                 }),
                               `Escalated ${selected.case_id}`
@@ -290,11 +275,12 @@ export default function CoordinatorCasesPage() {
                           onClick={() =>
                             runAction(
                               () =>
-                                apiFetch(`/api/v1/cases/${selected.case_id}/status`, {
+                                apiFetch(`/api/v1/cases/${selected.case_id}/transition`, {
                                   method: "POST",
                                   body: JSON.stringify({
-                                    status: "closed",
-                                    note: actionNote || "Verified and closed by coordinator",
+                                    target_status: "closed",
+                                    notes: actionNote || "Verified and closed by coordinator",
+                                    resolution_code: "leak_repaired",
                                   }),
                                 }),
                               `Closed ${selected.case_id} (priority queue recalculated)`
@@ -316,18 +302,13 @@ export default function CoordinatorCasesPage() {
                   </div>
                   {selected.findings && selected.findings.length > 0 ? (
                     <div className="mt-2 space-y-2">
-                      {selected.findings.map((f) => (
+                      {selected.findings.map((f: any) => (
                         <div key={f.id} className="rounded border border-slate-200 bg-slate-50 p-3 text-xs">
                           <div className="flex items-center justify-between font-semibold text-slate-800">
-                            <span>{f.outcome.replace("_", " ")}</span>
+                            <span>Leak Found: {f.leak_found} · Recommended: {f.recommended_status}</span>
                             <span className="text-slate-500">{f.crew_id}</span>
                           </div>
                           <p className="mt-1 text-slate-700">{f.notes}</p>
-                          <div className="mt-1 text-[11px] text-slate-500">
-                            By {f.submitted_by}
-                            {f.pressure_bar_measured != null ? ` · Pressure: ${f.pressure_bar_measured} bar` : ""}
-                            {f.estimated_loss_m3_day != null ? ` · Est. Loss: ${f.estimated_loss_m3_day} m³/day` : ""}
-                          </div>
                         </div>
                       ))}
                     </div>
