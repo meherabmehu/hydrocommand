@@ -252,6 +252,22 @@ def generate_episode_partition(
         wo_sla_urg = np.zeros(total_days)
         rep_clusters = np.zeros(total_days)
 
+        # Inject realistic routine/maintenance open work orders and nuisance pressure dips
+        # across ALL regimes so models NEVER learn open_wo_age_days > 0 as a spurious leak shortcut!
+        if rng.random() < 0.22:
+            wo_st = int(rng.integers(warmup, total_days - 5))
+            wo_dur = int(rng.integers(3, 14))
+            base_age = rng.uniform(0.5, 10.0)
+            urg = rng.uniform(0.25, 0.85)
+            for t in range(wo_st, min(total_days, wo_st + wo_dur)):
+                wo_age[t] = max(wo_age[t], base_age + (t - wo_st))
+                wo_sla_urg[t] = max(wo_sla_urg[t], urg)
+
+        for t in range(warmup, total_days):
+            if rng.random() < 0.035:
+                pressure_sev[t] = max(pressure_sev[t], 1.0)
+                pressure_kpa[t] -= rng.uniform(4.0, 12.0)
+
         n_events = int(rng.choice([1, 2, 3], p=[0.30, 0.45, 0.25]))
         for _ in range(n_events):
             etype = rng.choice(
@@ -264,6 +280,7 @@ def generate_episode_partition(
 
             if etype == "gradual_leak":
                 peak_pct = rng.uniform(leak_range[0], leak_range[1])
+                has_existing_wo = rng.random() < 0.35  # Most leaks occur BEFORE a WO is opened!
                 for t in range(start_t, end_t):
                     frac = (t - start_t + 1) / max(1, (end_t - start_t))
                     # Subtle early onset -> realistic non-trivial detection!
@@ -271,37 +288,40 @@ def generate_episode_partition(
                     nf_add[t] = max(nf_add[t], nf_inc)
                     loss_add[t] = max(loss_add[t], nf_inc * rng.uniform(16.0, 23.0))
                     has_leak[t] = 1
-                    if frac > 0.45 and rng.random() < 0.75:
+                    if frac > 0.45 and rng.random() < 0.70:
                         pressure_sev[t] = max(pressure_sev[t], rng.choice([1.0, 2.0]))
                         pressure_kpa[t] -= rng.uniform(8.0, 26.0)
                     if frac > 0.35 and rng.random() < 0.65:
                         rep_clusters[t] += rng.integers(1, 5)
-                    wo_age[t] = max(wo_age[t], (t - start_t) + rng.uniform(0, 6))
-                    wo_sla_urg[t] = max(wo_sla_urg[t], rng.uniform(0.3, 0.9))
+                    if has_existing_wo and frac > 0.4:
+                        wo_age[t] = max(wo_age[t], (t - start_t) + rng.uniform(0, 6))
+                        wo_sla_urg[t] = max(wo_sla_urg[t], rng.uniform(0.3, 0.9))
 
             elif etype == "sudden_leak":
                 peak_pct = rng.uniform(leak_range[0] * 1.1, leak_range[1] * 1.25)
+                has_existing_wo = rng.random() < 0.40
                 for t in range(start_t, end_t):
                     nf_inc = base_nf * peak_pct * rng.uniform(0.88, 1.12)
                     nf_add[t] = max(nf_add[t], nf_inc)
                     loss_add[t] = max(loss_add[t], nf_inc * rng.uniform(17.0, 24.0))
                     has_leak[t] = 1
-                    if rng.random() < 0.85:
+                    if rng.random() < 0.80:
                         pressure_sev[t] = max(pressure_sev[t], rng.choice([2.0, 3.0]))
                         pressure_kpa[t] -= rng.uniform(14.0, 38.0)
                     rep_clusters[t] += rng.integers(1, 6)
-                    wo_age[t] = max(wo_age[t], (t - start_t) + rng.uniform(1, 10))
-                    wo_sla_urg[t] = max(wo_sla_urg[t], rng.uniform(0.5, 1.0))
+                    if has_existing_wo:
+                        wo_age[t] = max(wo_age[t], (t - start_t) + rng.uniform(1, 10))
+                        wo_sla_urg[t] = max(wo_sla_urg[t], rng.uniform(0.5, 1.0))
 
             elif etype == "billing_artifact":
                 # 1-2 day billing cycle batch spike in metered consumption ONLY
                 b_end = min(total_days, start_t + int(rng.integers(1, 3)))
-                mult = rng.uniform(1.16, 1.50)
+                mult = rng.uniform(1.14, 1.50)
                 for t in range(start_t, b_end):
                     bill_mult[t] = max(bill_mult[t], mult)
                     has_billing[t] = 1
-                    # 80% flagged billing_batch, 20% unflagged to force model to learn negative apparent loss signature!
-                    if rng.random() < 0.82:
+                    # 65% flagged billing_batch, 35% unflagged so model learns true water-balance signature!
+                    if rng.random() < 0.65:
                         flags[t] = "billing_batch"
 
             elif etype == "heat_surge":
@@ -309,7 +329,7 @@ def generate_episode_partition(
                 for t in range(start_t, end_t):
                     heat_mult[t] = max(heat_mult[t], 1.0 + uplift * rng.uniform(0.8, 1.15))
                     has_heat[t] = 1
-                    if rng.random() < 0.30:
+                    if rng.random() < 0.35:
                         pressure_sev[t] = max(pressure_sev[t], 1.0)
                         pressure_kpa[t] -= rng.uniform(4.0, 12.0)
 
@@ -317,6 +337,7 @@ def generate_episode_partition(
                 # Leak + Heat surge together (like Scenario D)
                 peak_pct = rng.uniform(leak_range[0] * 1.05, leak_range[1] * 1.15)
                 uplift = rng.uniform(0.07, 0.20)
+                has_existing_wo = rng.random() < 0.45
                 for t in range(start_t, end_t):
                     nf_inc = base_nf * peak_pct * rng.uniform(0.85, 1.12)
                     nf_add[t] = max(nf_add[t], nf_inc)
@@ -328,8 +349,9 @@ def generate_episode_partition(
                         pressure_sev[t] = max(pressure_sev[t], rng.choice([2.0, 3.0]))
                         pressure_kpa[t] -= rng.uniform(12.0, 32.0)
                     rep_clusters[t] += rng.integers(1, 5)
-                    wo_age[t] = max(wo_age[t], (t - start_t) + rng.uniform(1, 10))
-                    wo_sla_urg[t] = max(wo_sla_urg[t], rng.uniform(0.4, 0.95))
+                    if has_existing_wo:
+                        wo_age[t] = max(wo_age[t], (t - start_t) + rng.uniform(1, 10))
+                        wo_sla_urg[t] = max(wo_sla_urg[t], rng.uniform(0.4, 0.95))
 
             elif etype == "report_flood":
                 # Citizen complaints burst while metrics stay normal (Scenario B analog)
@@ -400,6 +422,204 @@ def generate_episode_partition(
     return result
 
 
+def generate_hard_stress_partition(
+    n_episodes: int = 60,
+    days_per_episode: int = 100,
+    seed: int = 202699,
+    priors: dict = None,
+) -> pd.DataFrame:
+    """
+    Independent Hard Out-of-Distribution (OOD) Stress-Test Partition (stress_v1.0).
+    NEVER used for training or model selection. Explicitly stresses:
+      - weak_gradual_leak: incipient 4%-11% night-flow ramp under heavy noise
+      - intermittent_leak: pressure-dependent / intermittent night-flow leakage
+      - silent_billing_artifact: unflagged billing spikes (75% missing billing_batch flag)
+      - noisy_heat_and_pressure: demand surges + nuisance pressure dips on normal days
+      - combined_degraded_stress: moderate leak + demand uplift + degraded/stale telemetry
+    """
+    priors = priors or {}
+    rng = np.random.default_rng(seed)
+    wknd_ratio = priors.get("DS-11_german_demand", {}).get("weekend_to_weekday_ratio", 0.95)
+    wknd_factor = 1.0 - (1.0 - wknd_ratio) * 0.45
+
+    warmup = 20
+    total_days = warmup + days_per_episode
+    all_frames = []
+
+    for _ in range(n_episodes):
+        # Broader OOD DMA scales & baseline loss ratios
+        base_metered = rng.uniform(130.0, 1050.0)
+        base_loss_ratio = rng.uniform(0.015, 0.095)
+        base_loss = base_metered * base_loss_ratio
+        base_inflow = base_metered + base_loss
+        nf_ratio = rng.uniform(0.38, 0.78)
+        base_nf = (base_inflow / 24.0) * nf_ratio
+        base_pressure = rng.uniform(140.0, 190.0)
+
+        has_leak = np.zeros(total_days, dtype=int)
+        has_heat = np.zeros(total_days, dtype=int)
+        has_billing = np.zeros(total_days, dtype=int)
+        stress_regime = ["noisy_normal"] * total_days
+
+        nf_add = np.zeros(total_days)
+        loss_add = np.zeros(total_days)
+        heat_mult = np.ones(total_days)
+        bill_mult = np.ones(total_days)
+        flags = ["ok"] * total_days
+        pressure_sev = np.zeros(total_days)
+        pressure_kpa = np.full(total_days, base_pressure)
+        feed_degraded = np.zeros(total_days, dtype=int)
+        wo_age = np.zeros(total_days)
+        wo_sla_urg = np.zeros(total_days)
+        rep_clusters = np.zeros(total_days)
+
+        # Inject routine open work orders on 20% of stress episodes & nuisance pressure jitter on 6% of normal days
+        if rng.random() < 0.20:
+            wo_st = int(rng.integers(warmup, total_days - 5))
+            for t in range(wo_st, min(total_days, wo_st + int(rng.integers(3, 12)))):
+                wo_age[t] = max(wo_age[t], rng.uniform(1.0, 9.0))
+                wo_sla_urg[t] = max(wo_sla_urg[t], rng.uniform(0.3, 0.85))
+        for t in range(warmup, total_days):
+            if rng.random() < 0.06:
+                pressure_sev[t] = rng.choice([1.0, 2.0], p=[0.75, 0.25])
+                pressure_kpa[t] -= rng.uniform(5.0, 16.0)
+
+        n_events = int(rng.choice([2, 3], p=[0.5, 0.5]))
+        for _ in range(n_events):
+            etype = rng.choice(
+                [
+                    "weak_gradual_leak",
+                    "intermittent_leak",
+                    "silent_billing_artifact",
+                    "noisy_heat_surge",
+                    "combined_degraded_stress",
+                ],
+                p=[0.24, 0.20, 0.20, 0.18, 0.18],
+            )
+            start_t = int(rng.integers(warmup + 2, total_days - 10))
+            dur = int(rng.integers(4, 12))
+            end_t = min(total_days, start_t + dur)
+
+            if etype == "weak_gradual_leak":
+                peak_pct = rng.uniform(0.045, 0.125)
+                for t in range(start_t, end_t):
+                    frac = (t - start_t + 1) / max(1, end_t - start_t)
+                    nf_inc = base_nf * peak_pct * (0.35 + 0.65 * frac)
+                    nf_add[t] = max(nf_add[t], nf_inc)
+                    loss_add[t] = max(loss_add[t], nf_inc * rng.uniform(13.0, 20.0))
+                    has_leak[t] = 1
+                    stress_regime[t] = "weak_gradual_leak"
+                    if frac > 0.6 and rng.random() < 0.45:
+                        pressure_sev[t] = max(pressure_sev[t], 1.0)
+                        pressure_kpa[t] -= rng.uniform(5.0, 14.0)
+
+            elif etype == "intermittent_leak":
+                peak_pct = rng.uniform(0.09, 0.24)
+                for t in range(start_t, end_t):
+                    if rng.random() < 0.65:
+                        nf_inc = base_nf * peak_pct * rng.uniform(0.75, 1.15)
+                        nf_add[t] = max(nf_add[t], nf_inc)
+                        loss_add[t] = max(loss_add[t], nf_inc * rng.uniform(14.0, 21.0))
+                        has_leak[t] = 1
+                        stress_regime[t] = "intermittent_leak"
+                        if rng.random() < 0.55:
+                            pressure_sev[t] = max(pressure_sev[t], rng.choice([1.0, 2.0]))
+                            pressure_kpa[t] -= rng.uniform(8.0, 22.0)
+
+            elif etype == "silent_billing_artifact":
+                b_end = min(total_days, start_t + int(rng.integers(1, 3)))
+                mult = rng.uniform(1.10, 1.45)
+                for t in range(start_t, b_end):
+                    bill_mult[t] = max(bill_mult[t], mult)
+                    has_billing[t] = 1
+                    stress_regime[t] = "silent_billing_artifact"
+                    # 75% UNFLAGGED billing spikes to test true water-balance discrimination!
+                    if rng.random() < 0.25:
+                        flags[t] = "billing_batch"
+
+            elif etype == "noisy_heat_surge":
+                uplift = rng.uniform(0.05, 0.26)
+                for t in range(start_t, end_t):
+                    heat_mult[t] = max(heat_mult[t], 1.0 + uplift * rng.uniform(0.75, 1.2))
+                    has_heat[t] = 1
+                    if stress_regime[t] == "noisy_normal":
+                        stress_regime[t] = "noisy_heat_surge"
+                    if rng.random() < 0.55:
+                        pressure_sev[t] = max(pressure_sev[t], rng.choice([1.0, 2.0]))
+                        pressure_kpa[t] -= rng.uniform(8.0, 20.0)
+
+            elif etype == "combined_degraded_stress":
+                peak_pct = rng.uniform(0.08, 0.22)
+                uplift = rng.uniform(0.06, 0.20)
+                for t in range(start_t, end_t):
+                    nf_inc = base_nf * peak_pct * rng.uniform(0.8, 1.15)
+                    nf_add[t] = max(nf_add[t], nf_inc)
+                    loss_add[t] = max(loss_add[t], nf_inc * rng.uniform(14.0, 22.0))
+                    heat_mult[t] = max(heat_mult[t], 1.0 + uplift * rng.uniform(0.8, 1.15))
+                    has_leak[t] = 1
+                    has_heat[t] = 1
+                    stress_regime[t] = "combined_degraded_stress"
+                    if rng.random() < 0.40:
+                        feed_degraded[t] = 1
+                        if flags[t] == "ok":
+                            flags[t] = "stale"
+                    if rng.random() < 0.70:
+                        pressure_sev[t] = max(pressure_sev[t], rng.choice([2.0, 3.0]))
+                        pressure_kpa[t] -= rng.uniform(10.0, 30.0)
+
+        ep_rows = []
+        for t in range(total_days):
+            seasonal = 1.0 + 0.035 * np.sin(2 * np.pi * t / 40.0)
+            dow_mult = wknd_factor if (t % 7) in (4, 5) else 1.0
+            # ~2.0x higher measurement noise than training distribution
+            noise_c = rng.normal(0.0, 0.042)
+            noise_nf = rng.normal(0.0, 0.058)
+            noise_loss = rng.normal(0.0, max(4.0, base_loss * 0.22))
+
+            true_demand = max(20.0, base_metered * seasonal * dow_mult * heat_mult[t] * (1.0 + noise_c))
+            true_loss = max(2.0, base_loss + loss_add[t] + noise_loss)
+            inflow = true_demand + true_loss
+            metered = true_demand * bill_mult[t]
+            night_flow = max(1.0, (base_nf + nf_add[t]) * (1.0 + noise_nf))
+            night_flow = min(night_flow, (inflow / 24.0) * 0.95)
+
+            p_kpa = max(80.0, pressure_kpa[t] + rng.normal(0.0, 6.5))
+            p_dev = (p_kpa - base_pressure) / base_pressure
+
+            if has_billing[t] and not has_leak[t]:
+                label = "billing_artifact"
+            elif has_leak[t] and has_heat[t]:
+                label = "combined_stress"
+            elif has_leak[t]:
+                label = "physical_leak"
+            elif has_heat[t]:
+                label = "heat_demand_surge"
+            else:
+                label = "normal"
+
+            ep_rows.append({
+                "metered_consumption_kl": round(float(metered), 2),
+                "night_flow_kl_h": round(float(night_flow), 2),
+                "inflow_kl": round(float(inflow), 2),
+                "data_quality_flags": flags[t],
+                "pressure_drop_severity_num": float(pressure_sev[t]),
+                "pressure_kpa_dev": round(float(p_dev), 4),
+                "feed_degraded_flag": int(feed_degraded[t]),
+                "open_wo_age_days": round(float(wo_age[t]), 2),
+                "open_wo_sla_urgency": round(float(wo_sla_urg[t]), 4),
+                "unique_report_clusters": int(rep_clusters[t]),
+                "label_class": label,
+                "label_is_leak": int(has_leak[t]),
+                "stress_regime": stress_regime[t],
+            })
+
+        ep_df = pd.DataFrame(ep_rows)
+        feat_df = compute_causal_episode_features(ep_df)
+        all_frames.append(feat_df.iloc[warmup:].reset_index(drop=True))
+
+    return pd.concat(all_frames, ignore_index=True)
+
+
 def main():
     SYNTH_DIR.mkdir(parents=True, exist_ok=True)
     priors = load_priors()
@@ -439,10 +659,17 @@ def main():
         scale_range=(180.0, 850.0),
         leak_range=(0.07, 0.55),
     )
+    stress_df = generate_hard_stress_partition(
+        n_episodes=60,
+        days_per_episode=100,
+        seed=202699,
+        priors=priors,
+    )
 
     train_df.to_csv(SYNTH_DIR / "episodes_train.csv", index=False)
     val_df.to_csv(SYNTH_DIR / "episodes_val.csv", index=False)
     test_df.to_csv(SYNTH_DIR / "episodes_test.csv", index=False)
+    stress_df.to_csv(SYNTH_DIR / "episodes_stress_test.csv", index=False)
 
     summary = {
         "generator_version": GENERATOR_VERSION,
@@ -457,6 +684,13 @@ def main():
             "train": {"rows": int(len(train_df)), "episodes": 400, "seed": 1001, "class_counts": train_df["label_class"].value_counts().to_dict()},
             "val": {"rows": int(len(val_df)), "episodes": 100, "seed": 2002, "class_counts": val_df["label_class"].value_counts().to_dict()},
             "test": {"rows": int(len(test_df)), "episodes": 100, "seed": 3003, "class_counts": test_df["label_class"].value_counts().to_dict()},
+            "hard_stress_test_ood": {
+                "rows": int(len(stress_df)),
+                "episodes": 60,
+                "seed": 202699,
+                "class_counts": stress_df["label_class"].value_counts().to_dict(),
+                "stress_regimes": stress_df["stress_regime"].value_counts().to_dict(),
+            },
         },
     }
     (SYNTH_DIR / "generation_manifest.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

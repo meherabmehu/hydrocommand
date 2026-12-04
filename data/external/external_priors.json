@@ -46,5 +46,26 @@
     "flow_meters": 4,
     "meter1_mean": 31.674,
     "meter1_std": 9.028
+  },
+  "DS-06_banglapsg": {
+    "source": "Nusrat-Nawal/BanglaPSG (GitHub / Mendeley DOI 10.17632/w6c4zx5t2s.1)",
+    "total_grievances": 6105,
+    "water_grievances": 971,
+    "category_distribution": {
+      "Road & Transport": 1061,
+      "Food": 1036,
+      "Waste": 1015,
+      "Healthcare": 1015,
+      "Electricity": 1007,
+      "Water": 971
+    },
+    "water_severity_distribution": {
+      "High": 336,
+      "Low": 322,
+      "Medium": 313
+    },
+    "reviewed_duplicate_clusters": 64,
+    "fuzzy_duplicate_pairs": 140,
+    "usage": "Real Bangladeshi Bangla water grievances integrated into Module 3 NLP training/evaluation (group-split by normalized text & cluster ID) and real reviewed Bangla duplicate pairs used in the hard duplicate benchmark."
   }
 }

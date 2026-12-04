@@ -1,12 +1,14 @@
 {
-  "generated_at": "2026-12-04T05:19:21.279758+00:00",
+  "generated_at": "2026-12-04T06:55:19.463873+00:00",
   "compute": "CPU-only",
   "data_hygiene_guarantees": [
-    "Official scenarios A-E were strictly excluded from all training and tuning.",
+    "Official scenarios A-E and Data_Pack citizen reports were strictly excluded from all training and tuning.",
     "ground_truth_tag is excluded from all production inference pipelines.",
     "Rolling baselines use strictly past observations (t-1 and earlier).",
     "Train/Val/Test partitions are separated by independent episodes, seeds, and shifted parameter ranges.",
-    "Synthetic results and external DS-07 Slovak WDN results are reported separately."
+    "An independent 6,000-row Hard OOD Stress-Test (seed=202699) stresses weak/intermittent leaks, unflagged billing artifacts, and ~2x sensor noise.",
+    "NLP training uses GroupShuffleSplit by normalized-text SHA1 and DS-06 Cluster_ID (verified 0 train/test string overlap and 0 official Data_Pack overlap).",
+    "Synthetic results, Hard OOD Stress-Test results, and external DS-07 Slovak WDN results are reported separately."
   ],
   "module_1_temporal": {
     "selected_model": "Calibrated LightGBM + CUSUM/MAD Statistical Hybrid (temporal-lgbm-v1.0)",
@@ -28,110 +30,195 @@
       "has_billing_batch_flag"
     ],
     "validation_selected": {
-      "accuracy": 0.9981,
-      "precision": 0.9901,
-      "recall": 0.9831,
-      "macro_f1": 0.9928,
-      "leak_f1": 0.9866,
-      "pr_auc": 0.9957,
-      "false_alarm_rate": 0.0008,
-      "brier_score": 0.0016,
+      "accuracy": 0.9988,
+      "precision": 0.9937,
+      "recall": 0.9912,
+      "macro_f1": 0.9959,
+      "leak_f1": 0.9925,
+      "pr_auc": 0.9989,
+      "false_alarm_rate": 0.0005,
+      "brier_score": 0.0012,
+      "ece_10bin": 0.0006,
       "confusion_matrix": [
         [
-          9282,
-          7
+          9198,
+          5
         ],
         [
-          12,
-          699
+          7,
+          790
         ]
       ],
-      "threshold": 0.3
+      "threshold": 0.325
     },
     "test_comparison": {
       "statistical_baseline": {
-        "accuracy": 0.9933,
-        "precision": 0.9906,
-        "recall": 0.9244,
-        "macro_f1": 0.9764,
-        "leak_f1": 0.9564,
-        "pr_auc": 0.9785,
-        "false_alarm_rate": 0.0008,
-        "brier_score": 0.0125,
+        "accuracy": 0.9953,
+        "precision": 0.9866,
+        "recall": 0.9457,
+        "macro_f1": 0.9816,
+        "leak_f1": 0.9657,
+        "pr_auc": 0.9909,
+        "false_alarm_rate": 0.001,
+        "brier_score": 0.0105,
+        "ece_10bin": 0.0516,
         "confusion_matrix": [
           [
-            9199,
-            7
+            9291,
+            9
           ],
           [
-            60,
-            734
+            38,
+            662
           ]
         ],
         "threshold": 0.45
       },
       "isolation_forest_unsupervised": {
-        "accuracy": 0.957,
-        "precision": 0.6564,
-        "recall": 0.9622,
-        "macro_f1": 0.8783,
-        "leak_f1": 0.7804,
-        "pr_auc": 0.9537,
-        "false_alarm_rate": 0.0434,
-        "brier_score": 0.1811,
+        "accuracy": 0.9686,
+        "precision": 0.701,
+        "recall": 0.9614,
+        "macro_f1": 0.8969,
+        "leak_f1": 0.8108,
+        "pr_auc": 0.9289,
+        "false_alarm_rate": 0.0309,
+        "brier_score": 0.1813,
+        "ece_10bin": 0.4064,
         "confusion_matrix": [
           [
-            8806,
-            400
+            9013,
+            287
           ],
           [
-            30,
-            764
+            27,
+            673
           ]
         ],
         "threshold": 0.55
       },
       "random_forest": {
-        "accuracy": 0.9989,
-        "precision": 0.9937,
-        "recall": 0.9924,
-        "macro_f1": 0.9962,
-        "leak_f1": 0.9931,
-        "pr_auc": 0.997,
-        "false_alarm_rate": 0.0005,
-        "brier_score": 0.0014,
+        "accuracy": 0.9984,
+        "precision": 0.9858,
+        "recall": 0.9914,
+        "macro_f1": 0.9939,
+        "leak_f1": 0.9886,
+        "pr_auc": 0.9983,
+        "false_alarm_rate": 0.0011,
+        "brier_score": 0.0015,
+        "ece_10bin": 0.0049,
         "confusion_matrix": [
           [
-            9201,
-            5
+            9290,
+            10
           ],
           [
             6,
-            788
+            694
           ]
         ],
         "threshold": 0.5
       },
       "calibrated_lightgbm_selected": {
-        "accuracy": 0.9986,
-        "precision": 0.9924,
-        "recall": 0.9899,
-        "macro_f1": 0.9952,
-        "leak_f1": 0.9912,
-        "pr_auc": 0.9973,
-        "false_alarm_rate": 0.0007,
-        "brier_score": 0.0011,
+        "accuracy": 0.9989,
+        "precision": 0.9928,
+        "recall": 0.9914,
+        "macro_f1": 0.9958,
+        "leak_f1": 0.9921,
+        "pr_auc": 0.9984,
+        "false_alarm_rate": 0.0005,
+        "brier_score": 0.0009,
+        "ece_10bin": 0.0005,
         "confusion_matrix": [
           [
-            9200,
-            6
+            9295,
+            5
           ],
           [
-            8,
-            786
+            6,
+            694
           ]
         ],
-        "threshold": 0.3
+        "threshold": 0.325
+      }
+    },
+    "hard_ood_stress_test": {
+      "rows": 6000,
+      "description": "Independent OOD hard stress test (seed=202699): weak 4.5-12.5% gradual leaks, intermittent leaks, 75%-unflagged silent billing artifacts, ~2x measurement noise, nuisance pressure drops, and degraded feeds.",
+      "statistical_baseline": {
+        "accuracy": 0.9528,
+        "precision": 0.9549,
+        "recall": 0.4838,
+        "macro_f1": 0.8085,
+        "leak_f1": 0.6422,
+        "pr_auc": 0.7649,
+        "false_alarm_rate": 0.0022,
+        "brier_score": 0.0442,
+        "ece_10bin": 0.0519,
+        "confusion_matrix": [
+          [
+            5463,
+            12
+          ],
+          [
+            271,
+            254
+          ]
+        ],
+        "threshold": 0.45
+      },
+      "calibrated_lightgbm_selected": {
+        "accuracy": 0.891,
+        "precision": 0.4337,
+        "recall": 0.8038,
+        "macro_f1": 0.7506,
+        "leak_f1": 0.5634,
+        "pr_auc": 0.7853,
+        "false_alarm_rate": 0.1006,
+        "brier_score": 0.079,
+        "ece_10bin": 0.0846,
+        "confusion_matrix": [
+          [
+            4924,
+            551
+          ],
+          [
+            103,
+            422
+          ]
+        ],
+        "threshold": 0.325
+      },
+      "per_regime_breakdown": {
+        "combined_degraded_stress": {
+          "rows": 217,
+          "leak_recall": 0.9447,
+          "mean_predicted_prob": 0.9446
+        },
+        "intermittent_leak": {
+          "rows": 92,
+          "leak_recall": 0.8913,
+          "mean_predicted_prob": 0.8784
+        },
+        "noisy_heat_surge": {
+          "rows": 240,
+          "false_alarm_rate": 0.1,
+          "mean_predicted_prob": 0.0888
+        },
+        "noisy_normal": {
+          "rows": 5181,
+          "false_alarm_rate": 0.1017,
+          "mean_predicted_prob": 0.0883
+        },
+        "silent_billing_artifact": {
+          "rows": 57,
+          "leak_recall": 1.0,
+          "mean_predicted_prob": 0.0503
+        },
+        "weak_gradual_leak": {
+          "rows": 213,
+          "leak_recall": 0.6197,
+          "mean_predicted_prob": 0.5963
+        }
       }
     }
   },
@@ -149,6 +236,7 @@
       "pr_auc": 0.8883,
       "false_alarm_rate": 1.0,
       "brier_score": 0.1744,
+      "ece_10bin": 0.1824,
       "confusion_matrix": [
         [
           0,
@@ -163,8 +251,10 @@
     },
     "note": "External benchmark features differ from official DMA schema; reported independently to validate temporal GBDT generalizability on real WDN SCADA faults."
   },
-  "module_1_official_holdout": {
+  "module_1_official_holdout_dev_check": {
     "source": "Data_Pack/samples/holdout_injection.csv",
+    "evaluation_role": "dev_sanity_check",
+    "disclaimer": "Only 2 injected rows exist in holdout_injection.csv; reported strictly as a development sanity check, NOT as a statistically significant final benchmark. Generalization is measured on DS-07 Slovak WDN (unseen real water network) and hard_ood_stress_test (6,000 OOD rows).",
     "all_passed": true,
     "cases": [
       {
@@ -172,7 +262,7 @@
         "ts": "2025-12-02T00:00:00Z",
         "injected_night_flow_kl_h": 14.2,
         "baseline_night_flow_med": 8.5,
-        "predicted_leak_prob": 0.9973,
+        "predicted_leak_prob": 0.999,
         "predicted_leak": true,
         "expected_tag": "physical_leak_onset",
         "passed": true
@@ -182,7 +272,7 @@
         "ts": "2025-12-02T00:00:00Z",
         "injected_night_flow_kl_h": 11.1,
         "baseline_night_flow_med": 11.23,
-        "predicted_leak_prob": 0.0008,
+        "predicted_leak_prob": 0.0002,
         "predicted_leak": false,
         "expected_tag": "ok",
         "passed": true
@@ -199,27 +289,82 @@
       "physical_leak"
     ],
     "validation": {
-      "accuracy": 0.9895,
-      "macro_f1": 0.9312
+      "accuracy": 0.9878,
+      "macro_f1": 0.9347
     },
     "test_comparison": {
       "logistic_regression_baseline": {
-        "accuracy": 0.9565,
-        "macro_f1": 0.8694
+        "accuracy": 0.9422,
+        "macro_f1": 0.8441
       },
       "lightgbm_selected": {
-        "accuracy": 0.9885,
-        "macro_f1": 0.9464,
+        "accuracy": 0.9829,
+        "macro_f1": 0.9137,
         "per_class_f1": {
-          "billing_artifact": 1.0,
-          "combined_stress": 0.9029,
-          "heat_demand_surge": 0.8673,
-          "normal": 0.9958,
-          "physical_leak": 0.966
+          "billing_artifact": 0.9851,
+          "combined_stress": 0.8665,
+          "heat_demand_surge": 0.7833,
+          "normal": 0.9933,
+          "physical_leak": 0.9402
         },
         "confusion_matrix": [
           [
+            33,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            159,
+            0,
+            0,
+            31
+          ],
+          [
+            0,
+            1,
+            197,
+            62,
+            0
+          ],
+          [
+            0,
+            0,
             46,
+            8953,
+            8
+          ],
+          [
+            1,
+            17,
+            0,
+            5,
+            487
+          ]
+        ]
+      }
+    },
+    "hard_ood_stress_test": {
+      "rows": 6000,
+      "logistic_regression_baseline": {
+        "accuracy": 0.7613,
+        "macro_f1": 0.6552
+      },
+      "lightgbm_selected": {
+        "accuracy": 0.8667,
+        "macro_f1": 0.7016,
+        "per_class_f1": {
+          "billing_artifact": 0.9908,
+          "combined_stress": 0.689,
+          "heat_demand_surge": 0.4424,
+          "normal": 0.9327,
+          "physical_leak": 0.4529
+        },
+        "confusion_matrix": [
+          [
+            54,
             0,
             0,
             0,
@@ -227,59 +372,451 @@
           ],
           [
             0,
-            186,
-            0,
-            0,
-            27
+            154,
+            20,
+            4,
+            64
           ],
           [
             0,
-            0,
-            245,
-            46,
-            0
+            23,
+            123,
+            89,
+            5
           ],
           [
             0,
-            0,
-            29,
-            8840,
-            0
+            21,
+            167,
+            4672,
+            321
           ],
           [
-            0,
-            13,
-            0,
-            0,
-            568
+            1,
+            7,
+            6,
+            72,
+            197
           ]
         ]
       }
     }
   },
   "module_3_nlp": {
-    "selected_model": "Word+Char-WB TF-IDF + LogisticRegression (nlp-multilingual-tfidf-v1.0)",
-    "training_records": 801,
-    "test_records": 271,
+    "selected_model": "Word+Char-WB TF-IDF + LogisticRegression (nlp-multilingual-tfidf-v1.1)",
+    "training_records": 890,
+    "test_records": 299,
+    "leakage_checks": {
+      "train_test_exact_text_overlap": 0,
+      "official_datapack_text_overlap": 0,
+      "split_method": "GroupShuffleSplit by normalized-text SHA1 & DS-06 Cluster_ID"
+    },
     "sources_used": {
-      "DS-12_nyc_dep": 800,
-      "curated_bn_en_banglish": 272
+      "DS-06_banglapsg_water": 971,
+      "curated_bn_en_banglish": 204,
+      "DS-12_nyc_dep": 14
     },
     "test_metrics": {
-      "accuracy": 0.8893,
-      "macro_f1": 0.8116,
+      "accuracy": 0.7793,
+      "macro_f1": 0.646,
       "per_class_f1": {
-        "low_pressure": 0.7059,
-        "no_water": 0.7397,
-        "suspected_leak": 0.9614,
-        "water_quality_or_other": 0.8395
+        "low_pressure": 0.6286,
+        "no_water": 0.5773,
+        "suspected_leak": 0.5,
+        "water_quality_or_other": 0.878
       }
     },
     "duplicate_detection_eval": {
-      "pairs_evaluated": 10,
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1": 1.0
+      "benchmark_total_pairs": 60,
+      "tune_pairs": 24,
+      "held_out_eval_pairs": 36,
+      "tuned_threshold": 0.47,
+      "precision": 0.85,
+      "recall": 0.9444,
+      "f1": 0.8947,
+      "false_positive_merge_rate": 0.1667,
+      "pair_composition": {
+        "ds06_reviewed_bangla_duplicates": 18,
+        "multilingual_paraphrases": 12,
+        "hard_negatives_same_dma_or_vocab": 30
+      }
+    }
+  },
+  "fusion_ablation_audit": {
+    "method": "Isolated temporary SQLite replay of Baseline + Official Scenarios A-E across 5 role-ablation configurations.",
+    "scenarios": {
+      "baseline": {
+        "full_4role_fusion": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-GUL-014",
+          "focus_rank": 1,
+          "focus_priority": 80.2,
+          "focus_likelihood": 0.884,
+          "focus_confidence": 0.92,
+          "suspected_issue": "persistent_physical_leak",
+          "conflict_detected": false,
+          "degraded_mode": false,
+          "review_required": false
+        },
+        "without_temporal": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-GUL-014",
+          "focus_rank": 1,
+          "focus_priority": 69.9,
+          "focus_likelihood": 0.748,
+          "focus_confidence": 0.74,
+          "suspected_issue": "physical_leak_onset",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "without_hydraulic": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-GUL-014",
+          "focus_rank": 1,
+          "focus_priority": 71.9,
+          "focus_likelihood": 0.879,
+          "focus_confidence": 0.74,
+          "suspected_issue": "persistent_physical_leak",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "without_nlp": {
+          "top_dma": "DMA-MDP-007",
+          "focus_dma": "DMA-GUL-014",
+          "focus_rank": 2,
+          "focus_priority": 83.9,
+          "focus_likelihood": 0.941,
+          "focus_confidence": 0.71,
+          "suspected_issue": "persistent_physical_leak",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "impact_fallback": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-GUL-014",
+          "focus_rank": 1,
+          "focus_priority": 80.2,
+          "focus_likelihood": 0.884,
+          "focus_confidence": 0.74,
+          "suspected_issue": "persistent_physical_leak",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        }
+      },
+      "scenario_A_billing": {
+        "full_4role_fusion": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-JTR-002",
+          "focus_rank": 3,
+          "focus_priority": 26.7,
+          "focus_likelihood": 0.033,
+          "focus_confidence": 0.8,
+          "suspected_issue": "billing_batch_artifact",
+          "conflict_detected": false,
+          "degraded_mode": false,
+          "review_required": true
+        },
+        "without_temporal": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-JTR-002",
+          "focus_rank": 3,
+          "focus_priority": 26.7,
+          "focus_likelihood": 0.059,
+          "focus_confidence": 0.7,
+          "suspected_issue": "billing_batch_artifact",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "without_hydraulic": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-JTR-002",
+          "focus_rank": 3,
+          "focus_priority": 26.7,
+          "focus_likelihood": 0.0,
+          "focus_confidence": 0.54,
+          "suspected_issue": "billing_batch_artifact",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "without_nlp": {
+          "top_dma": "DMA-MDP-007",
+          "focus_dma": "DMA-JTR-002",
+          "focus_rank": 3,
+          "focus_priority": 26.7,
+          "focus_likelihood": 0.044,
+          "focus_confidence": 0.62,
+          "suspected_issue": "billing_batch_artifact",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "impact_fallback": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-JTR-002",
+          "focus_rank": 3,
+          "focus_priority": 26.7,
+          "focus_likelihood": 0.033,
+          "focus_confidence": 0.62,
+          "suspected_issue": "billing_batch_artifact",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        }
+      },
+      "scenario_B_conflict": {
+        "full_4role_fusion": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-DHN-003",
+          "focus_rank": 3,
+          "focus_priority": 53.2,
+          "focus_likelihood": 0.234,
+          "focus_confidence": 0.46,
+          "suspected_issue": "report_driven_verification",
+          "conflict_detected": true,
+          "degraded_mode": false,
+          "review_required": true
+        },
+        "without_temporal": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-DHN-003",
+          "focus_rank": 3,
+          "focus_priority": 37.7,
+          "focus_likelihood": 0.35,
+          "focus_confidence": 0.636,
+          "suspected_issue": "normal_operation",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "without_hydraulic": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-DHN-003",
+          "focus_rank": 3,
+          "focus_priority": 53.2,
+          "focus_likelihood": 0.278,
+          "focus_confidence": 0.28,
+          "suspected_issue": "report_driven_verification",
+          "conflict_detected": true,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "without_nlp": {
+          "top_dma": "DMA-MDP-007",
+          "focus_dma": "DMA-DHN-003",
+          "focus_rank": 4,
+          "focus_priority": 19.1,
+          "focus_likelihood": 0.059,
+          "focus_confidence": 0.71,
+          "suspected_issue": "normal_operation",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "impact_fallback": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-DHN-003",
+          "focus_rank": 3,
+          "focus_priority": 53.2,
+          "focus_likelihood": 0.234,
+          "focus_confidence": 0.28,
+          "suspected_issue": "report_driven_verification",
+          "conflict_detected": true,
+          "degraded_mode": true,
+          "review_required": true
+        }
+      },
+      "scenario_C_degraded": {
+        "full_4role_fusion": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-GUL-014",
+          "focus_rank": 1,
+          "focus_priority": 79.9,
+          "focus_likelihood": 0.879,
+          "focus_confidence": 0.52,
+          "suspected_issue": "persistent_physical_leak",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "without_temporal": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-GUL-014",
+          "focus_rank": 1,
+          "focus_priority": 64.8,
+          "focus_likelihood": 0.668,
+          "focus_confidence": 0.34,
+          "suspected_issue": "physical_leak_onset",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "without_hydraulic": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-GUL-014",
+          "focus_rank": 1,
+          "focus_priority": 71.9,
+          "focus_likelihood": 0.879,
+          "focus_confidence": 0.34,
+          "suspected_issue": "persistent_physical_leak",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "without_nlp": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-GUL-014",
+          "focus_rank": 1,
+          "focus_priority": 83.4,
+          "focus_likelihood": 0.934,
+          "focus_confidence": 0.23,
+          "suspected_issue": "persistent_physical_leak",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "impact_fallback": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-GUL-014",
+          "focus_rank": 1,
+          "focus_priority": 79.9,
+          "focus_likelihood": 0.879,
+          "focus_confidence": 0.34,
+          "suspected_issue": "persistent_physical_leak",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        }
+      },
+      "scenario_D_combined": {
+        "full_4role_fusion": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-MDP-007",
+          "focus_rank": 2,
+          "focus_priority": 78.3,
+          "focus_likelihood": 0.848,
+          "focus_confidence": 0.887,
+          "suspected_issue": "combined_leak_and_demand",
+          "conflict_detected": false,
+          "degraded_mode": false,
+          "review_required": false
+        },
+        "without_temporal": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-MDP-007",
+          "focus_rank": 2,
+          "focus_priority": 55.9,
+          "focus_likelihood": 0.578,
+          "focus_confidence": 0.7,
+          "suspected_issue": "combined_leak_and_demand",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "without_hydraulic": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-MDP-007",
+          "focus_rank": 2,
+          "focus_priority": 70.3,
+          "focus_likelihood": 0.848,
+          "focus_confidence": 0.71,
+          "suspected_issue": "combined_leak_and_demand",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "without_nlp": {
+          "top_dma": "DMA-MDP-007",
+          "focus_dma": "DMA-MDP-007",
+          "focus_rank": 1,
+          "focus_priority": 84.9,
+          "focus_likelihood": 0.951,
+          "focus_confidence": 0.71,
+          "suspected_issue": "combined_leak_and_demand",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "impact_fallback": {
+          "top_dma": "DMA-GUL-014",
+          "focus_dma": "DMA-MDP-007",
+          "focus_rank": 2,
+          "focus_priority": 78.3,
+          "focus_likelihood": 0.848,
+          "focus_confidence": 0.707,
+          "suspected_issue": "combined_leak_and_demand",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        }
+      },
+      "scenario_E_closed": {
+        "full_4role_fusion": {
+          "top_dma": "DMA-MDP-007",
+          "focus_dma": "DMA-GUL-014",
+          "focus_rank": 4,
+          "focus_priority": 20.8,
+          "focus_likelihood": 0.174,
+          "focus_confidence": 0.885,
+          "suspected_issue": "normal_operation",
+          "conflict_detected": false,
+          "degraded_mode": false,
+          "review_required": false
+        },
+        "without_temporal": {
+          "top_dma": "DMA-MDP-007",
+          "focus_dma": "DMA-GUL-014",
+          "focus_rank": 2,
+          "focus_priority": 29.3,
+          "focus_likelihood": 0.31,
+          "focus_confidence": 0.698,
+          "suspected_issue": "normal_operation",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "without_hydraulic": {
+          "top_dma": "DMA-MDP-007",
+          "focus_dma": "DMA-GUL-014",
+          "focus_rank": 2,
+          "focus_priority": 19.9,
+          "focus_likelihood": 0.161,
+          "focus_confidence": 0.708,
+          "suspected_issue": "normal_operation",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "without_nlp": {
+          "top_dma": "DMA-MDP-007",
+          "focus_dma": "DMA-GUL-014",
+          "focus_rank": 4,
+          "focus_priority": 15.1,
+          "focus_likelihood": 0.086,
+          "focus_confidence": 0.71,
+          "suspected_issue": "normal_operation",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        },
+        "impact_fallback": {
+          "top_dma": "DMA-MDP-007",
+          "focus_dma": "DMA-GUL-014",
+          "focus_rank": 4,
+          "focus_priority": 20.8,
+          "focus_likelihood": 0.174,
+          "focus_confidence": 0.705,
+          "suspected_issue": "normal_operation",
+          "conflict_detected": false,
+          "degraded_mode": true,
+          "review_required": true
+        }
+      }
     }
   }
 }

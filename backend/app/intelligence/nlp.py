@@ -22,11 +22,17 @@ LEXICON_SEVERITY = {
 }
 
 
-def _normalize_text(text: str) -> str:
-    t = text.lower().strip()
+def normalize_multilingual_text(text: str) -> str:
+    """Shared multilingual normalizer (Bangla, English, Banglish) stripping ZWJ/ZWNJ & punctuation."""
+    t = str(text).replace("\u200c", "").replace("\u200d", "").replace("।", " ")
+    t = t.lower().strip()
     t = re.sub(r"[^\w\s\u0980-\u09FF-]", " ", t)
-    t = re.sub(r"\s+", " ", t)
+    t = re.sub(r"\s+", " ", t).strip()
     return t
+
+
+# Backward-compatible alias
+_normalize_text = normalize_multilingual_text
 
 
 def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -83,7 +89,7 @@ class CitizenReportNLPIntelligence:
 
         if self.artifact is not None:
             pipe = self.artifact["pipeline"]
-            cat = str(pipe.predict([text])[0])
+            cat = str(pipe.predict([low])[0])
             return cat, LEXICON_SEVERITY.get(cat, "medium")
 
         return "low_pressure", "medium"

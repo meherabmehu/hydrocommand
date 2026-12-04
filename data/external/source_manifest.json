@@ -1,7 +1,7 @@
 {
   "generated_at": "2026-12-04T05:13:24.364425+00:00",
   "total_candidates": 28,
-  "downloaded_sources": 8,
+  "downloaded_sources": 9,
   "sources": [
     {
       "id": "DS-01",
@@ -61,7 +61,7 @@
       "download_status": "skipped_size_or_scope",
       "files_downloaded": [],
       "intended_purpose": "Network hydraulic reference",
-      "reason": "Verified accessible on Zenodo (1 files, 28.44 MB total); skipped bulk archive download to keep CPU/storage budget focused on compatible tabular/text benchmarks"
+      "reason": "Re-probed Zenodo record 18500418 during final audit: HTTP 200 (SVOA.mat, 29.82 MB MATLAB binary archive); skipped because schema is incompatible with tabular SCADA DMA pipeline while DS-07 Slovak WDN already provides direct tabular WDN leak ground truth."
     },
     {
       "id": "DS-04",
@@ -81,17 +81,32 @@
       "download_status": "skipped_size_or_scope",
       "files_downloaded": [],
       "intended_purpose": "Water distribution event anomaly benchmark",
-      "reason": "Verified accessible on Zenodo (1 files, 2.16 MB total); skipped bulk archive download to keep CPU/storage budget focused on compatible tabular/text benchmarks"
+      "reason": "Re-probed Zenodo record 17547955 during final audit: Zenodo API timed out (10s read timeout); skipped and documented honestly."
     },
     {
       "id": "DS-06",
       "name": "Bangla Public Service Grievance Dataset (BanglaPSG)",
       "url": "https://github.com/Nusrat-Nawal/BanglaPSG",
       "license": "unspecified",
-      "download_status": "unavailable",
-      "files_downloaded": [],
+      "download_status": "downloaded",
+      "files_downloaded": [
+        {
+          "file": "Review Sheet/BanglaPSG_Review_Sheet (Manual review of duplicate with reason).xlsx",
+          "ok": true,
+          "size_bytes": 612261,
+          "sha256": "7886b30b10ce20b688600400db4bab5e10b8a77bf4fd8768253cf78b8e46b4c6",
+          "path": "data/external/raw/DS-06/BanglaPSG_Review_Sheet.xlsx"
+        },
+        {
+          "file": "README.md",
+          "ok": true,
+          "size_bytes": 1034,
+          "sha256": "32a3d108feaf25e32da3f4454eace6f8aa8b89e2503f1a8604a492ffab6f2142",
+          "path": "data/external/raw/DS-06/README.md"
+        }
+      ],
       "intended_purpose": "Bangla citizen grievance NLP training & water-issue domain filtering",
-      "reason": "No compact CSV/JSON data files accessible via GitHub API (found 0 files)"
+      "reason": "Recovered 2 files from official BanglaPSG GitHub repository (6,105 real Bangladeshi Bangla grievances including 971 Water/WASA grievances, 64 manually reviewed duplicate clusters, and 140 fuzzy pairs)."
     },
     {
       "id": "DS-07",
@@ -362,7 +377,7 @@
       "id": "DS-26",
       "name": "Toronto Historical Watermain Breaks",
       "url": "https://open.toronto.ca/dataset/watermain-breaks",
-      "license": "Open Government Licence \u2013 Toronto",
+      "license": "Open Government Licence – Toronto",
       "download_status": "skipped_redundant",
       "files_downloaded": [],
       "intended_purpose": "Evaluated candidate source",
@@ -372,7 +387,7 @@
       "id": "DS-27",
       "name": "Kitchener Water Main Breaks",
       "url": "https://open-kitchenergis.opendata.arcgis.com/datasets/water-main-breaks/explore",
-      "license": "Open Data Licence \u2013 Kitchener",
+      "license": "Open Data Licence – Kitchener",
       "download_status": "skipped_redundant",
       "files_downloaded": [],
       "intended_purpose": "Evaluated candidate source",
@@ -403,5 +418,6 @@
       "intended_purpose": "Demand variability calibration for synthetic baseline generator",
       "reason": "Downloaded 2 compact data file(s)"
     }
-  ]
+  ],
+  "last_audited_at": "2026-12-04T06:41:54.558486+00:00"
 }

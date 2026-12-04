@@ -1,6 +1,6 @@
 {
   "generator_version": "synth_v1.0",
-  "generated_at": "2026-12-04T05:16:01.250662+00:00",
+  "generated_at": "2026-12-04T06:54:52.919363+00:00",
   "historical_baseline_90d": {
     "rows": 720,
     "dmas": 8,
@@ -16,11 +16,11 @@
       "episodes": 400,
       "seed": 1001,
       "class_counts": {
-        "normal": 36081,
-        "physical_leak": 2165,
-        "heat_demand_surge": 828,
-        "combined_stress": 756,
-        "billing_artifact": 170
+        "normal": 35813,
+        "physical_leak": 2230,
+        "heat_demand_surge": 941,
+        "combined_stress": 834,
+        "billing_artifact": 182
       }
     },
     "val": {
@@ -28,11 +28,11 @@
       "episodes": 100,
       "seed": 2002,
       "class_counts": {
-        "normal": 9066,
-        "physical_leak": 501,
-        "combined_stress": 210,
-        "heat_demand_surge": 185,
-        "billing_artifact": 38
+        "normal": 8998,
+        "physical_leak": 554,
+        "combined_stress": 243,
+        "heat_demand_surge": 156,
+        "billing_artifact": 49
       }
     },
     "test": {
@@ -40,11 +40,31 @@
       "episodes": 100,
       "seed": 3003,
       "class_counts": {
-        "normal": 8869,
-        "physical_leak": 581,
-        "heat_demand_surge": 291,
-        "combined_stress": 213,
-        "billing_artifact": 46
+        "normal": 9007,
+        "physical_leak": 510,
+        "heat_demand_surge": 260,
+        "combined_stress": 190,
+        "billing_artifact": 33
+      }
+    },
+    "hard_stress_test_ood": {
+      "rows": 6000,
+      "episodes": 60,
+      "seed": 202699,
+      "class_counts": {
+        "normal": 5181,
+        "physical_leak": 283,
+        "combined_stress": 242,
+        "heat_demand_surge": 240,
+        "billing_artifact": 54
+      },
+      "stress_regimes": {
+        "noisy_normal": 5181,
+        "noisy_heat_surge": 240,
+        "combined_degraded_stress": 217,
+        "weak_gradual_leak": 213,
+        "intermittent_leak": 92,
+        "silent_billing_artifact": 57
       }
     }
   }
