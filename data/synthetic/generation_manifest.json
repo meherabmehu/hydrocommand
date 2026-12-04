@@ -1,0 +1,51 @@
+{
+  "generator_version": "synth_v1.0",
+  "generated_at": "2026-12-04T05:16:01.250662+00:00",
+  "historical_baseline_90d": {
+    "rows": 720,
+    "dmas": 8,
+    "date_range": [
+      "2025-08-30T00:00:00Z",
+      "2025-11-27T00:00:00Z"
+    ],
+    "seed": 202604
+  },
+  "partitions": {
+    "train": {
+      "rows": 40000,
+      "episodes": 400,
+      "seed": 1001,
+      "class_counts": {
+        "normal": 36081,
+        "physical_leak": 2165,
+        "heat_demand_surge": 828,
+        "combined_stress": 756,
+        "billing_artifact": 170
+      }
+    },
+    "val": {
+      "rows": 10000,
+      "episodes": 100,
+      "seed": 2002,
+      "class_counts": {
+        "normal": 9066,
+        "physical_leak": 501,
+        "combined_stress": 210,
+        "heat_demand_surge": 185,
+        "billing_artifact": 38
+      }
+    },
+    "test": {
+      "rows": 10000,
+      "episodes": 100,
+      "seed": 3003,
+      "class_counts": {
+        "normal": 8869,
+        "physical_leak": 581,
+        "heat_demand_surge": 291,
+        "combined_stress": 213,
+        "billing_artifact": 46
+      }
+    }
+  }
+}
