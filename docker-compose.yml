@@ -1,0 +1,57 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: hydrocommand-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hydrocommand}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hydrocommand_dev_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-hydrocommand}
+    volumes:
+      - hydrocommand_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hydrocommand} -d ${POSTGRES_DB:-hydrocommand}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: hydrocommand-api
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-hydrocommand}:${POSTGRES_PASSWORD:-hydrocommand_dev_pw}@postgres:5432/${POSTGRES_DB:-hydrocommand}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production-hydrocommand-2026}
+      ENABLE_DEMO_ACCOUNTS: ${ENABLE_DEMO_ACCOUNTS:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:8000/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        BACKEND_INTERNAL_URL: http://backend:8000
+    container_name: hydrocommand-web
+    environment:
+      BACKEND_INTERNAL_URL: http://backend:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  hydrocommand_pgdata:
