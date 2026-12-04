@@ -66,8 +66,23 @@ export default function AdminScenariosPage() {
     }
   };
 
-  // Build before/after diff table from lastResult.before_summary & after_summary
+  // Build before/after diff table from lastResult.diffs (live replay payload) or legacy summary arrays
   const diffRows = (() => {
+    if (lastResult?.diffs && typeof lastResult.diffs === "object") {
+      return Object.entries(lastResult.diffs).map(([dma_id, entry]: [string, any]) => {
+        const b = entry?.before || {};
+        const a = entry?.after || {};
+        const changed =
+          b.rank !== a.rank ||
+          b.operational_priority !== a.operational_priority ||
+          b.confidence !== a.confidence ||
+          b.suspected_issue !== a.suspected_issue ||
+          b.feed_status !== a.feed_status ||
+          b.degraded_mode !== a.degraded_mode ||
+          b.conflict_detected !== a.conflict_detected;
+        return { dma_id, before: b, after: a, changed };
+      });
+    }
     if (!lastResult?.before_summary || !lastResult?.after_summary) return [];
     const beforeMap: Record<string, any> = {};
     (lastResult.before_summary || []).forEach((b: any) => {

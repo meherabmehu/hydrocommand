@@ -7,10 +7,10 @@ import { SensorBadge } from "@/components/Badges";
 import { apiFetch, getStoredToken } from "@/lib/api";
 
 const ROLES_TOGGLE = [
-  { key: "temporal", label: "Role 1: Temporal Water Loss" },
-  { key: "hydraulic", label: "Role 2: Hydraulic & Cause" },
-  { key: "nlp", label: "Role 3: Citizen Report NLP" },
-  { key: "impact", label: "Role 4: Impact & Crew Ranker" },
+  { key: "temporal", apiKey: "temporal_water_loss", label: "Role 1: Temporal Water Loss" },
+  { key: "hydraulic", apiKey: "hydraulic_operational_stress", label: "Role 2: Hydraulic & Cause" },
+  { key: "nlp", apiKey: "citizen_report_nlp", label: "Role 3: Citizen Report NLP" },
+  { key: "impact", apiKey: "impact_and_crew_prioritization", label: "Role 4: Impact & Crew Ranker" },
 ];
 
 export default function AdminHealthPage() {
@@ -34,9 +34,11 @@ export default function AdminHealthPage() {
     load();
   }, []);
 
-  const disabledRoles: string[] = Object.entries(data?.models || {})
-    .filter(([, v]: any) => v && v.status === "simulated_unavailable")
-    .map(([k]) => k);
+  const roleHealthMap: Record<string, any> = data?.models?.roles || {};
+  const disabledRoles: string[] = ROLES_TOGGLE.filter((r) => {
+    const info = roleHealthMap[r.apiKey];
+    return Boolean(info && (info.disabled_by_fault_test || info.status === "unavailable"));
+  }).map((r) => r.key);
   const readOnly: boolean = Boolean(data?.read_only_mode);
   const tel = data?.runtime_metrics || {};
 
@@ -191,6 +193,7 @@ export default function AdminHealthPage() {
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {ROLES_TOGGLE.map((r) => {
+              const info = roleHealthMap[r.apiKey];
               const isDown = disabledRoles.includes(r.key);
               return (
                 <div
@@ -200,6 +203,9 @@ export default function AdminHealthPage() {
                   }`}
                 >
                   <div className="font-semibold text-slate-900">{r.label}</div>
+                  <div className="mt-0.5 font-mono text-[10px] text-slate-500">
+                    {info?.model_version || "—"}
+                  </div>
                   <div className="mt-1 flex items-center gap-1 text-[11px]">
                     {isDown ? (
                       <span className="text-amber-800 font-medium inline-flex items-center gap-1">

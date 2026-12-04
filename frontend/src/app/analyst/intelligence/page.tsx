@@ -61,11 +61,13 @@ export default function AnalystIntelligencePage() {
               <span className="font-bold text-slate-900">1. Temporal Water Loss</span>
               <Cpu className="h-4 w-4 text-sky-700" />
             </div>
-            <div className="mt-1 font-mono text-[11px] text-slate-500">temporal-lgbm-v1.0</div>
+            <div className="mt-1 font-mono text-[11px] text-slate-500">
+              {selected?.model_versions?.temporal || "temporal-ensemble-v2.0"}
+            </div>
             <div className="mt-3 space-y-1 text-slate-700">
               <div>In-Dist PR-AUC: <strong>{m1.test_comparison?.calibrated_lightgbm_selected?.pr_auc ?? "—"}</strong></div>
-              <div>Hard OOD PR-AUC: <strong>{m1.hard_ood_stress_test?.calibrated_lightgbm_selected?.pr_auc ?? "—"}</strong></div>
-              <div>DS-07 External F1: <strong>{m1Ext.test_metrics?.leak_f1 ?? "—"}</strong></div>
+              <div>Hard OOD Macro F1 / FAR: <strong>{m1.hard_ood_stress_test?.calibrated_lightgbm_selected?.macro_f1 ?? "—"} / {m1.hard_ood_stress_test?.calibrated_lightgbm_selected?.false_alarm_rate != null ? `${(m1.hard_ood_stress_test.calibrated_lightgbm_selected.false_alarm_rate * 100).toFixed(2)}%` : "—"}</strong></div>
+              <div>DS-07 External PR-AUC / F1: <strong>{m1Ext.test_metrics?.pr_auc ?? "—"} / {m1Ext.test_metrics?.leak_f1 ?? "—"}</strong></div>
               <div>Dev Holdout Check: <strong>{m1Holdout.all_passed ? "2/2 PASS" : "—"}</strong></div>
             </div>
           </div>
@@ -75,12 +77,14 @@ export default function AnalystIntelligencePage() {
               <span className="font-bold text-slate-900">2. Hydraulic &amp; Cause</span>
               <Cpu className="h-4 w-4 text-teal-700" />
             </div>
-            <div className="mt-1 font-mono text-[11px] text-slate-500">hydraulic-multicause-lgbm-v1.0</div>
+            <div className="mt-1 font-mono text-[11px] text-slate-500">
+              {selected?.model_versions?.hydraulic || "hydraulic-ensemble-v2.0"}
+            </div>
             <div className="mt-3 space-y-1 text-slate-700">
               <div>In-Dist Macro F1: <strong>{m2.test_comparison?.lightgbm_selected?.macro_f1 ?? "—"}</strong></div>
               <div>Hard OOD Macro F1: <strong>{m2.hard_ood_stress_test?.lightgbm_selected?.macro_f1 ?? "—"}</strong></div>
               <div>OOD Billing F1: <strong>{m2.hard_ood_stress_test?.lightgbm_selected?.per_class_f1?.billing_artifact ?? "—"}</strong></div>
-              <div>Classes: 5 (Normal, Leak, Billing, Demand, Combined)</div>
+              <div>Ensemble: <strong>LGBM + HistGB + ExtraTrees</strong></div>
             </div>
           </div>
 
@@ -89,11 +93,13 @@ export default function AnalystIntelligencePage() {
               <span className="font-bold text-slate-900">3. Multilingual NLP</span>
               <Cpu className="h-4 w-4 text-sky-700" />
             </div>
-            <div className="mt-1 font-mono text-[11px] text-slate-500">nlp-multilingual-tfidf-v1.1</div>
+            <div className="mt-1 font-mono text-[11px] text-slate-500">
+              {selected?.model_versions?.nlp || "nlp-multilingual-ensemble-v2.0"}
+            </div>
             <div className="mt-3 space-y-1 text-slate-700">
-              <div>Zero-Leakage Acc: <strong>{m3.test_metrics?.accuracy ?? "—"}</strong></div>
-              <div>Macro F1 (w/ DS-06): <strong>{m3.test_metrics?.macro_f1 ?? "—"}</strong></div>
+              <div>Zero-Leakage Acc / F1: <strong>{m3.test_metrics?.accuracy ?? "—"} / {m3.test_metrics?.macro_f1 ?? "—"}</strong></div>
               <div>60-Pair Hard Dup F1: <strong>{m3.duplicate_detection_eval?.f1 ?? "—"}</strong></div>
+              <div>Dup FP Merge Rate: <strong>{m3.duplicate_detection_eval?.false_positive_merge_rate != null ? `${(m3.duplicate_detection_eval.false_positive_merge_rate * 100).toFixed(2)}%` : "—"}</strong></div>
               <div>Real Bangla: <strong>DS-06 BanglaPSG (971 Water)</strong></div>
             </div>
           </div>
