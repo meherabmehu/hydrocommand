@@ -16,7 +16,7 @@ import time
 
 import httpx
 
-BASE_URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
+BASE_URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8100"
 OUT_PATH = Path(__file__).resolve().parents[1] / "reports" / "load_test_results.json"
 
 LEVELS = [

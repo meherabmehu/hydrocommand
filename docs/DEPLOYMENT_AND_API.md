@@ -7,8 +7,8 @@ cp .env.example .env
 docker compose up --build -d
 ```
 
-- **Frontend Web App:** `http://localhost:3000`
-- **FastAPI Backend & OpenAPI Docs:** `http://localhost:8000` · `http://localhost:8000/docs`
+- **Frontend Web App:** `http://localhost:3100`
+- **FastAPI Backend & OpenAPI Docs:** `http://localhost:8100` · `http://localhost:8100/docs`
 - **Health / Readiness / Prometheus:** `/health`, `/ready`, `/metrics`
 - On startup, `backend` automatically runs `alembic upgrade head` against PostgreSQL 16 and bootstraps the official `Data_Pack` + 90-day baseline if the database is empty.
 
@@ -19,7 +19,7 @@ docker compose up --build -d
 pip install -r backend/requirements.txt
 cd backend
 alembic upgrade head
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+uvicorn app.main:app --host 0.0.0.0 --port 8100
 
 # 2. Frontend (Node 20+)
 cd ../frontend
@@ -35,7 +35,7 @@ npm run start
 | `DATABASE_URL` | `sqlite:///./hydrocommand.db` (Postgres in Docker) | Persistent relational DB connection string |
 | `JWT_SECRET_KEY` | *(set securely in production)* | HS256 JWT signing secret |
 | `ENABLE_DEMO_ACCOUNTS` | `true` | Enables clearly separated demo role workspace access |
-| `BACKEND_INTERNAL_URL` | `http://127.0.0.1:8000` (`http://backend:8000` in Docker) | Internal proxy target used by Next.js `next.config.mjs` |
+| `BACKEND_INTERNAL_URL` | `http://127.0.0.1:8100` (`http://backend:8100` in Docker) | Internal proxy target used by Next.js `next.config.mjs` |
 | `LOG_LEVEL` | `INFO` | Structured JSON logging threshold |
 
 ## 4. CI Workflow Template

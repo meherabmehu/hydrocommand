@@ -35,13 +35,13 @@ HydroCommand helps municipal water utility teams (modeled on Dhaka DMA operation
 cp .env.example .env
 docker compose up --build -d
 ```
-Open **http://localhost:3000** (Web App) or **http://localhost:8000/docs** (FastAPI OpenAPI).
+Open **http://localhost:3100** (Web App) or **http://localhost:8100/docs** (FastAPI OpenAPI).
 
 ### Option B — Local Run (Python 3.11+ & Node 20+)
 ```bash
 # Backend
 pip install -r backend/requirements.txt
-cd backend && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000
+cd backend && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8100
 
 # Frontend (second terminal)
 cd frontend && npm ci && npm run build && npm run start

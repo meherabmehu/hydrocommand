@@ -26,12 +26,12 @@ services:
       ENABLE_DEMO_ACCOUNTS: ${ENABLE_DEMO_ACCOUNTS:-true}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     ports:
-      - "8000:8000"
+      - "8100:8100"
     depends_on:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://127.0.0.1:8000/ready || exit 1"]
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:8100/ready || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -42,12 +42,12 @@ services:
       context: .
       dockerfile: frontend/Dockerfile
       args:
-        BACKEND_INTERNAL_URL: http://backend:8000
+        BACKEND_INTERNAL_URL: http://backend:8100
     container_name: hydrocommand-web
     environment:
-      BACKEND_INTERNAL_URL: http://backend:8000
+      BACKEND_INTERNAL_URL: http://backend:8100
     ports:
-      - "3000:3000"
+      - "3100:3100"
     depends_on:
       backend:
         condition: service_healthy
