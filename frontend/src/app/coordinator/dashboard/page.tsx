@@ -189,7 +189,7 @@ export default function CoordinatorDashboardPage() {
                           </div>
                           <div className="mt-1.5 text-xs font-medium text-slate-800">
                             Likely Cause: <span className="text-sky-800">{item.issue_label}</span> · Leak Likelihood:{" "}
-                            <strong>{Math.round((item.leak_likelihood || 0) * 100)}%</strong>
+                            <strong>{Math.round(((item.issue_likelihood ?? item.leak_likelihood) || 0) * 100)}%</strong>
                           </div>
                         </div>
                         <Link

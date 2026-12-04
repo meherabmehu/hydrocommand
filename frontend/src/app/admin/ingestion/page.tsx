@@ -14,10 +14,16 @@ export default function AdminIngestionPage() {
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const load = async () => {
+    if (!getStoredToken()) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await apiFetch("/api/v1/admin/ingestion");
       setData(res);
+    } catch {
+      // Redirect handled by AppShell
     } finally {
       setLoading(false);
     }

@@ -150,7 +150,7 @@ export default function CoordinatorCasesPage() {
             </div>
           </div>
 
-          <div className="lg:col-span-6 rounded-lg border border-slate-200 bg-white p-5 space-y-4">
+          <div className="min-w-0 lg:col-span-6 overflow-hidden rounded-lg border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
             {selected ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
@@ -192,11 +192,11 @@ export default function CoordinatorCasesPage() {
                     className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs focus:border-sky-600 focus:outline-none"
                   />
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
                     <select
                       value={assignCrewId}
                       onChange={(e) => setAssignCrewId(e.target.value)}
-                      className="flex-1 min-w-[180px] rounded-md border border-slate-300 px-3 py-2 text-xs bg-white"
+                      className="w-full min-w-0 sm:flex-1 rounded-md border border-slate-300 px-3 py-2 text-xs bg-white"
                     >
                       {crews.map((cr) => (
                         <option key={cr.crew_id} value={cr.crew_id}>

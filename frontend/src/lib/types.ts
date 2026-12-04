@@ -30,7 +30,8 @@ export interface QueueItem {
   zone: string;
   priority_score: number;
   priority_level: "urgent" | "high" | "medium" | "low";
-  leak_likelihood: number;
+  issue_likelihood: number;
+  leak_likelihood?: number;
   confidence: number;
   confidence_level: "high" | "medium" | "low";
   likely_cause: string;

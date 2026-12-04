@@ -6,25 +6,47 @@ HydroCommand helps municipal water utility teams (modeled on Dhaka DMA operation
 
 ---
 
-## Key Capabilities
+## Visual Overview (Real Application Screenshots)
+
+| Control Room Command Dashboard | Interactive Dhaka Map (OSM + Polygons) |
+|---|---|
+| ![Control Room Dashboard](docs/screenshots/03_coordinator_dashboard.png) | ![Interactive DMA Map](docs/screenshots/05_interactive_map.png) |
+
+| Offline Coordinate Schematic Fallback | AI Fusion, OOD Stress-Test & Explainability |
+|---|---|
+| ![Offline Schematic Map](docs/screenshots/05b_offline_schematic_map.png) | ![AI Fusion & Models](docs/screenshots/11_ai_fusion_models.png) |
+
+| Water Loss Analytics (Night Flow vs Apparent Loss) | System Health, Resilience & Scenario Replay |
+|---|---|
+| ![Water Loss Analytics](docs/screenshots/09_water_loss_analytics.png) | ![Scenario Replay & Load Evidence](docs/screenshots/14_scenario_replay.png) |
+
+---
+
+## Key Capabilities & Verified Audit Metrics
 
 - **4 Real Trained CPU-Light Intelligence Modules + Adaptive Fusion Policy (`fusion-policy-v1.2`):**
-  1. **Temporal Water Loss (`temporal-lgbm-v1.0`):** Causal rolling night-flow & residual anomaly detection (Synth Test PR-AUC `0.9973`, DS-07 External Unseen SCADA F1 `0.8829`, Official Holdout **2/2 PASS**).
-  2. **Hydraulic & Multi-Cause Classifier (`hydraulic-multicause-lgbm-v1.0`):** 5-class regime separation distinguishing physical leaks from commercial billing artifacts and hot-weather demand surges (Synth Test Acc `0.9885`, Macro F1 `0.9464`).
-  3. **Multilingual Citizen Report NLP (`nlp-multilingual-tfidf-v1.0`):** Bangla, English, and Banglish classification + duplicate clustering (Group-Split Acc `0.8893`, Duplicate Pairwise F1 `1.0`). Raw reports are never deleted.
+  1. **Temporal Water Loss (`temporal-lgbm-v1.0`):** Causal rolling night-flow & residual anomaly detection — In-Dist Synth PR-AUC `0.9984` (Brier `0.0009`, ECE `0.0005`), **Independent 6,000-row Hard OOD Stress-Test PR-AUC `0.7853`** (Recall `0.8038`), unseen external **DS-07 Slovak WDN Leak F1 `0.8829`** (`PR-AUC 0.8883`), Official Dev Holdout Check **2/2 PASS**.
+  2. **Hydraulic & Multi-Cause Classifier (`hydraulic-multicause-lgbm-v1.0`):** 5-class regime separation (Normal, Physical Leak, Billing Artifact, Heat Demand Surge, Combined Stress) with verified non-leaky work-order features — In-Dist Macro F1 `0.9137`, **Hard OOD Stress-Test Macro F1 `0.7016`** (Unflagged Billing Artifact F1 `0.9908`).
+  3. **Multilingual Citizen Report NLP (`nlp-multilingual-tfidf-v1.1`):** Trained on **real Bangladeshi Bangla water grievances (`DS-06` BanglaPSG, 971 Water rows)** + deduplicated `DS-12` NYC DEP water complaints + curated Bangla/English/Banglish templates with verified **0 train/test string overlap and 0 official Data_Pack overlap** — Group-Split Acc `0.7793` / Macro F1 `0.6460`, **60-pair Hard Duplicate Detection Benchmark F1 `0.8947`** (held-out 36 pairs including real reviewed BanglaPSG duplicate clusters & hard same-DMA negatives). Raw reports are never deleted.
   4. **Impact & Crew Prioritization (`impact-scipy-optimizer-v1.0`):** SciPy linear assignment over population, critical sites, crew availability, shift, zone, and capacity + deterministic fallback.
-  5. **Adaptive Fusion & Grounded Bilingual Explainer:** Separates `operational_priority`, `leak_likelihood`, and `confidence`; flags conflicts; degrades cleanly per DMA; generates evidence-grounded English and Bangla (`বাংলা`) alerts.
-- **14 Role-Scoped Pages across 4 Actors (Backend-Enforced JWT RBAC):**
+  5. **Adaptive Fusion & Grounded Bilingual Explainer:** Separates `operational_priority`, `issue_likelihood`, and `confidence`; flags conflicts; degrades cleanly per DMA; verified via automated **6-scenario Fusion Ablation Audit**; generates evidence-grounded English and Bangla (`বাংলা`) alerts.
+- **9 / 28 External Datasets Downloaded & Integrated** (`DS-01`, `DS-02`, `DS-06` BanglaPSG, `DS-07` Slovak WDN, `DS-11`, `DS-12`, `DS-18`, `DS-20`, `DS-28`), plus unchanged official `Data_Pack` (29/29 SHA-256 verified).
+- **14 Role-Scoped Pages across 4 Actors (Backend-Enforced JWT RBAC, Verified 84/84 Route × Viewport Audit):**
+  - Audited in headless Playwright Chromium across all 14 routes × 6 viewports (`360/390/768/1024/1440/1920`) → **0 console errors, 0 page errors, 0 failed API calls, 0 horizontal overflows**.
   - Public: `/` (Landing), `/signin` (Standard Login + Clearly Separated Demo Workspaces)
   - Control Room Coordinator: `/coordinator/dashboard`, `/coordinator/map` (Leaflet OSM + Offline SVG Schematic), `/coordinator/queue`, `/coordinator/cases`
   - Field Crew (Mobile-First): `/crew/tasks`, `/crew/investigation`
   - NRW Analyst: `/analyst/analytics`, `/analyst/reports`, `/analyst/intelligence`
   - System Admin: `/admin/health`, `/admin/ingestion`, `/admin/scenarios`
 - **All 6 Official Scenarios Verified Without Hardcoding:** `A` (Billing Artifact), `B` (Conflict), `C` (Stale/Offline), Combined `B+C`, `D` (Heat-Wave Demand + Leak), and `E` (Field Resolution Loop).
-- **Resilience, Observability & Measured Load Performance:**
-  - `/health`, `/ready`, Prometheus `/metrics`, redacted structured JSON logging
-  - Individual module outage fallbacks & Read-Only Degraded Mode (`HTTP 503` on writes)
-  - Real concurrency load test (`scripts/run_load_test.py`): **10 / 25 / 50 concurrent users → 0.0% errors, 187.7 req/s, p95 464.6 ms at 50 users** (`reports/load_test_results.json`)
+- **Resilience, Security, PostgreSQL Runtime & Sustained Load Performance:**
+  - `/health`, `/api/health`, `/ready`, Prometheus `/metrics`, redacted structured JSON logging, CORS allowlist + `X-Content-Type-Options: nosniff`, CSV upload & formula-injection guards.
+  - **13 / 13 pytest tests passing at 91% backend coverage** on **both SQLite WAL and real PostgreSQL 17.12** (`alembic upgrade head` verified cleanly).
+  - **Sustained PostgreSQL 17.12 Load Test (`scripts/run_load_test.py`, 19,109 requests over 111.7s):**
+    - `10u` (30s read): **245.9 req/s**, p95 `81.6 ms`, **0.0% errors**
+    - `25u` (30s read): **210.4 req/s**, p95 `303.9 ms`, **0.0% errors**
+    - `50u` (30s read): **155.2 req/s**, p95 `947.4 ms`, **0.04% errors**
+    - `20u` (20s mixed read+write, 136 concurrent `POST /cases` writes): **32.4 req/s**, **0.0% errors** (`reports/load_test_results.json`)
 
 ---
 
@@ -49,8 +71,8 @@ cd frontend && npm ci && npm run build && npm run start
 
 ### Run Automated Verification
 ```bash
-pytest -v backend/tests/                  # 8/8 backend integration, RBAC, scenario & resilience tests
-python3 scripts/run_load_test.py          # Real 10/25/50 concurrency load test
+cd backend && pytest -v --cov=app          # 13/13 E2E, RBAC, security, scenario & resilience tests (91% cov)
+python3 scripts/run_load_test.py           # Sustained 30s 10/25/50u + 20s mixed read/write load test
 ```
 
 ---
@@ -71,10 +93,11 @@ python3 scripts/run_load_test.py          # Real 10/25/50 concurrency load test
 
 - [System Architecture & RBAC](docs/ARCHITECTURE.md)
 - [Data Methodology, External Manifest & Provenance](docs/DATA_METHODOLOGY.md)
-- [Model Training & Evaluation Report](docs/MODEL_EVALUATION.md)
+- [Model Training, OOD Stress-Test & Fusion Ablation Report](docs/MODEL_EVALUATION.md)
 - [Responsible AI & Safe Operational Design](docs/RESPONSIBLE_DESIGN.md)
 - [Official Scenario Verification (A–E & B+C)](docs/SCENARIO_VERIFICATION.md)
-- [Resilience, Observability & Load-Test Report](docs/RESILIENCE_AND_LOAD_TEST.md)
+- [Resilience, Observability & Sustained Load-Test Report](docs/RESILIENCE_AND_LOAD_TEST.md)
 - [Deployment & REST API Reference](docs/DEPLOYMENT_AND_API.md)
+- [Rulebook Verification Guide](docs/RULEBOOK_VERIFICATION_GUIDE.md)
 - [5-Minute Judge Live Demo Guide](docs/LIVE_DEMO_GUIDE.md)
 - [Requirements Coverage & Status](docs/REQUIREMENTS_COVERAGE.md)

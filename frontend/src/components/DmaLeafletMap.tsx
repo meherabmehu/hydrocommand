@@ -28,6 +28,16 @@ export function DmaLeafletMap({
   const layerGroupRef = useRef<any>(null);
   const [offlineMode, setOfflineMode] = useState(false);
   const [tileErrors, setTileErrors] = useState(0);
+  const [mapReady, setMapReady] = useState(false);
+
+  const extractPolygonCoords = (geojson: any): number[][][] | null => {
+    if (!geojson) return null;
+    const geom = geojson.type === "Feature" ? geojson.geometry : geojson;
+    if (geom?.type === "Polygon" && Array.isArray(geom.coordinates)) {
+      return geom.coordinates;
+    }
+    return null;
+  };
 
   useEffect(() => {
     if (offlineMode || !containerRef.current || mapRef.current) return;
@@ -36,7 +46,7 @@ export function DmaLeafletMap({
     import("leaflet").then((L) => {
       if (cancelled || !containerRef.current || mapRef.current) return;
       const map = L.map(containerRef.current, {
-        center: [23.78, 90.39],
+        center: [23.775, 90.388],
         zoom: 12,
         zoomControl: true,
       });
@@ -56,10 +66,12 @@ export function DmaLeafletMap({
       tiles.addTo(map);
       layerGroupRef.current = L.layerGroup().addTo(map);
       mapRef.current = map;
+      setMapReady(true);
     });
 
     return () => {
       cancelled = true;
+      setMapReady(false);
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
@@ -69,7 +81,7 @@ export function DmaLeafletMap({
   }, [offlineMode]);
 
   useEffect(() => {
-    if (offlineMode || !mapRef.current || !layerGroupRef.current) return;
+    if (offlineMode || !mapReady || !mapRef.current || !layerGroupRef.current) return;
     import("leaflet").then((L) => {
       const group = layerGroupRef.current;
       if (!group) return;
@@ -78,16 +90,17 @@ export function DmaLeafletMap({
       dmas.forEach((d) => {
         const color = RISK_COLORS[d.risk_level] || "#0284c7";
         const isSelected = d.dma_id === selectedDmaId;
-        const hasPoly = d.boundary_source === "official_geojson" && d.boundary_geojson?.type === "Polygon";
+        const polyRings = extractPolygonCoords(d.boundary_geojson);
+        const hasPoly = d.boundary_source === "official_geojson" && Boolean(polyRings);
         const feedStatus = d.data_freshness?.feed_status || "live";
 
-        if (hasPoly) {
-          const coords = d.boundary_geojson.coordinates[0].map((c: number[]) => [c[1], c[0]] as [number, number]);
+        if (hasPoly && polyRings) {
+          const coords = polyRings[0].map((c: number[]) => [c[1], c[0]] as [number, number]);
           const poly = L.polygon(coords, {
             color,
-            weight: isSelected ? 4 : 2,
+            weight: isSelected ? 4 : 2.5,
             fillColor: color,
-            fillOpacity: isSelected ? 0.32 : 0.18,
+            fillOpacity: isSelected ? 0.34 : 0.2,
             dashArray: d.degraded_mode ? "6 4" : undefined,
           });
           poly.bindTooltip(
@@ -133,7 +146,7 @@ export function DmaLeafletMap({
         });
       }
     });
-  }, [dmas, criticalSites, selectedDmaId, showSites, offlineMode, onSelectDma]);
+  }, [dmas, criticalSites, selectedDmaId, showSites, offlineMode, mapReady, onSelectDma]);
 
   const renderOfflineSvg = () => {
     const minLat = 23.69;
@@ -157,8 +170,9 @@ export function DmaLeafletMap({
           ))}
 
           {dmas.map((d) => {
-            if (d.boundary_source !== "official_geojson" || d.boundary_geojson?.type !== "Polygon") return null;
-            const pts = d.boundary_geojson.coordinates[0]
+            const polyRings = extractPolygonCoords(d.boundary_geojson);
+            if (d.boundary_source !== "official_geojson" || !polyRings) return null;
+            const pts = polyRings[0]
               .map((c: number[]) => `${toX(c[0]).toFixed(1)},${toY(c[1]).toFixed(1)}`)
               .join(" ");
             const color = RISK_COLORS[d.risk_level] || "#0284c7";

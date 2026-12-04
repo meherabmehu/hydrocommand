@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, PlayCircle, RotateCcw, ShieldCheck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getStoredToken } from "@/lib/api";
 
 const SCENARIO_BUTTONS = [
   { key: "A", title: "Scenario A", desc: "Billing/Commercial Artifact (DMA-JTR-002)" },
@@ -22,8 +22,13 @@ export default function AdminScenariosPage() {
   const [msg, setMsg] = useState<string | null>(null);
 
   const load = async () => {
-    const res = await apiFetch("/api/v1/admin/scenarios");
-    setData(res);
+    if (!getStoredToken()) return;
+    try {
+      const res = await apiFetch("/api/v1/admin/scenarios");
+      setData(res);
+    } catch {
+      // Redirect handled by AppShell
+    }
   };
 
   useEffect(() => {
@@ -192,7 +197,7 @@ export default function AdminScenariosPage() {
         )}
 
         <div className="grid gap-5 lg:grid-cols-2">
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
+          <div className="min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-white p-4">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <ShieldCheck className="h-4 w-4 text-emerald-600" /> Concurrency Load-Test Evidence
             </div>
@@ -201,28 +206,34 @@ export default function AdminScenariosPage() {
                 <div className="text-slate-600">
                   Measured on live FastAPI backend (<code>reports/load_test_results.json</code>):
                 </div>
-                <table className="w-full text-left border border-slate-200">
-                  <thead className="bg-slate-50 border-b border-slate-200">
-                    <tr>
-                      <th className="px-2 py-1.5">Users</th>
-                      <th className="px-2 py-1.5">Reqs</th>
-                      <th className="px-2 py-1.5">p50 (ms)</th>
-                      <th className="px-2 py-1.5">p95 (ms)</th>
-                      <th className="px-2 py-1.5">Errors</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {(data.load_test_results.levels || []).map((lvl: any) => (
-                      <tr key={lvl.concurrency}>
-                        <td className="px-2 py-1.5 font-semibold">{lvl.concurrency}</td>
-                        <td className="px-2 py-1.5">{lvl.total_requests}</td>
-                        <td className="px-2 py-1.5">{lvl.p50_ms}</td>
-                        <td className="px-2 py-1.5">{lvl.p95_ms}</td>
-                        <td className="px-2 py-1.5">{lvl.error_rate_pct}%</td>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border border-slate-200">
+                    <thead className="bg-slate-50 border-b border-slate-200">
+                      <tr>
+                        <th className="px-2 py-1.5">Stage</th>
+                        <th className="px-2 py-1.5">Users</th>
+                        <th className="px-2 py-1.5">Reqs</th>
+                        <th className="px-2 py-1.5">p50 (ms)</th>
+                        <th className="px-2 py-1.5">p95 (ms)</th>
+                        <th className="px-2 py-1.5">Errors</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {(data.load_test_results.levels || []).map((lvl: any, idx: number) => (
+                        <tr key={`${lvl.stage || lvl.concurrency}-${idx}`}>
+                          <td className="px-2 py-1.5 font-medium text-slate-700">
+                            {lvl.stage === "mixed_read_write" ? "Mixed R+W (20s)" : "Sustained Read (30s)"}
+                          </td>
+                          <td className="px-2 py-1.5 font-semibold">{lvl.concurrency}</td>
+                          <td className="px-2 py-1.5">{lvl.total_requests}</td>
+                          <td className="px-2 py-1.5">{lvl.p50_ms}</td>
+                          <td className="px-2 py-1.5">{lvl.p95_ms}</td>
+                          <td className="px-2 py-1.5">{lvl.error_rate_pct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             ) : (
               <p className="mt-2 text-xs text-slate-500">
@@ -231,7 +242,7 @@ export default function AdminScenariosPage() {
             )}
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
+          <div className="min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-white p-4">
             <h2 className="text-sm font-bold text-slate-900">Recent Audit Log</h2>
             <div className="mt-2 max-h-60 overflow-y-auto divide-y divide-slate-200 text-xs">
               {(data?.audit_events || []).slice(0, 20).map((ev: any) => (

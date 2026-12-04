@@ -13,7 +13,7 @@ import {
 } from "recharts";
 import { Info } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getStoredToken } from "@/lib/api";
 
 export default function AnalystAnalyticsPage() {
   const [dmaId, setDmaId] = useState("DMA-GUL-014");
@@ -23,9 +23,14 @@ export default function AnalystAnalyticsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!getStoredToken()) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     apiFetch(`/api/v1/analytics/timeseries?dma_id=${dmaId}&days=${days}`)
       .then(setData)
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, [dmaId, days]);
 
@@ -114,8 +119,8 @@ export default function AnalystAnalyticsPage() {
                   <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11 }} />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Line yAxisId="left" type="monotone" dataKey="night_flow_kl_h" name="Night Flow (kL/h)" stroke="#0369a1" strokeWidth={2} dot={false} />
-                  <Line yAxisId="right" type="monotone" dataKey="apparent_loss_pct" name="Apparent Loss (%)" stroke="#d97706" strokeWidth={2} dot={false} />
+                  <Line isAnimationActive={false} yAxisId="left" type="monotone" dataKey="night_flow_kl_h" name="Night Flow (kL/h)" stroke="#0369a1" strokeWidth={2} dot={false} />
+                  <Line isAnimationActive={false} yAxisId="right" type="monotone" dataKey="apparent_loss_pct" name="Apparent Loss (%)" stroke="#d97706" strokeWidth={2} dot={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -138,8 +143,8 @@ export default function AnalystAnalyticsPage() {
                   <YAxis tick={{ fontSize: 11 }} />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Line type="monotone" dataKey="inflow_kl" name="Inflow (kL)" stroke="#0d9488" strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="metered_consumption_kl" name="Metered Consumption (kL)" stroke="#64748b" strokeWidth={2} dot={false} />
+                  <Line isAnimationActive={false} type="monotone" dataKey="inflow_kl" name="Inflow (kL)" stroke="#0d9488" strokeWidth={2} dot={false} />
+                  <Line isAnimationActive={false} type="monotone" dataKey="metered_consumption_kl" name="Metered Consumption (kL)" stroke="#64748b" strokeWidth={2} dot={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>

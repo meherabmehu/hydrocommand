@@ -159,7 +159,7 @@ function QueueInner() {
                           <PriorityBadge level={item.risk_level} score={item.operational_priority} />
                         </td>
                         <td className="px-3 py-3 font-semibold text-slate-800">
-                          {Math.round((item.leak_likelihood || 0) * 100)}%
+                          {Math.round(((item.issue_likelihood ?? item.leak_likelihood) || 0) * 100)}%
                         </td>
                         <td className="px-3 py-3">
                           <ConfidenceBadge level={confLevel(item.confidence)} value={item.confidence} />

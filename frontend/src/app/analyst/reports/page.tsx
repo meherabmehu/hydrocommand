@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, Edit3, Languages, MessageSquareText, RefreshCw } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getStoredToken } from "@/lib/api";
 
 export default function AnalystReportsPage() {
   const [data, setData] = useState<any>(null);
@@ -14,10 +14,16 @@ export default function AnalystReportsPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const load = async () => {
+    if (!getStoredToken()) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await apiFetch("/api/v1/reports");
       setData(res);
+    } catch {
+      // Redirect handled by AppShell
     } finally {
       setLoading(false);
     }

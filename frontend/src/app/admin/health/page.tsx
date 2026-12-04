@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Cpu, Database, RefreshCw, ShieldAlert } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { SensorBadge } from "@/components/Badges";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getStoredToken } from "@/lib/api";
 
 const ROLES_TOGGLE = [
   { key: "temporal", label: "Role 1: Temporal Water Loss" },
@@ -30,6 +30,7 @@ export default function AdminHealthPage() {
   };
 
   useEffect(() => {
+    if (!getStoredToken()) return;
     load();
   }, []);
 
@@ -140,7 +141,7 @@ export default function AdminHealthPage() {
               <Activity className="h-4 w-4 text-sky-700" />
             </div>
             <div className="mt-2 text-lg font-bold text-slate-900">
-              {tel.p50_latency_ms ?? 0}ms / {tel.p95_latency_ms ?? 0}ms
+              {tel.latency_ms?.p50 ?? tel.p50_latency_ms ?? 0}ms / {tel.latency_ms?.p95 ?? tel.p95_latency_ms ?? 0}ms
             </div>
             <div className="text-[11px] text-slate-500">
               {tel.total_requests ?? 0} reqs · {tel.error_rate_pct ?? 0}% errors

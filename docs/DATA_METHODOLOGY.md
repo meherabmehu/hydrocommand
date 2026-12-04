@@ -25,18 +25,19 @@ All official files are validated against official JSON Schema Draft 2020-12 defi
 
 Script: `scripts/download_external_data.py` & `scripts/extract_external_priors.py`. Full transparent audit logged in `data/external/source_manifest.json`:
 
-- **8 Datasets Downloaded & Used:**
+- **9 Datasets Downloaded & Used (`downloaded_sources: 9 / 28`):**
   1. `DS-01` **KIOS Real-World Leakage Repairs** (EUPL-1.2): 2,577 repair records (`repeated_report_rate=0.8665`, severity distribution) + 5-min flow series.
   2. `DS-02` **BattLeDIM Benchmark** (CC-BY-4.0): 105,120 5-min steps across 14 leak pipes (median leak duration 26.36 days, median peak flow 20.81).
-  3. `DS-07` **Slovak Multisource WDN** (CC-BY-4.0): 8,737 hourly SCADA rows, 18 features, `fault_d7` labels — used as our **independent chronological external validation benchmark**.
-  4. `DS-11` **German Hourly Water Demand** (CC-BY-4.0): 46,031 hourly rows (`weekend_to_weekday_ratio=0.9481`, `daily_cv=0.1222`, `p90_heat_demand_uplift=+0.199`, `median_night_to_avg_hourly_ratio=0.2191`) — used to calibrate synthetic baseline seasonality and heat-wave surges.
-  5. `DS-12` **NYC 311 DEP Water System Complaints** (NYC Open Data): 1,800 real municipal water complaints — incorporated into Module 3 English complaint classifier training.
-  6. `DS-18` **Burst Detection WDS Flows**: 35,040 hourly rows across 4 meters.
-  7. `DS-20` **Smart Meter Water Consumption** (CC-BY-4.0) & `DS-28` **KIOS Household Water Usage** (EUPL-1.2): supplementary consumption priors.
-- **20 Candidates Skipped/Unavailable:** Honestly recorded in `source_manifest.json` with exact reasons (`skipped_size_or_scope`, `unavailable`, `merged_into_DS-12`, `skipped_redundant`, `skipped_portal_js`).
+  3. `DS-06` **BanglaPSG (Bangladesh Public Service Grievances)** (`Zenodo 17629031`, CC-BY-4.0): 6,105 authentic Bangladeshi Bangla municipal grievances including **971 Water-sector records**, 64 manually reviewed duplicate clusters, and 140 fuzzy duplicate pairs — integrated directly into Module 3 multilingual NLP training (`nlp-multilingual-tfidf-v1.1`) and the 60-pair hard duplicate detection benchmark.
+  4. `DS-07` **Slovak Multisource WDN** (CC-BY-4.0): 8,737 hourly SCADA rows, 18 features, `fault_d7` labels — used as our **independent chronological external validation benchmark**.
+  5. `DS-11` **German Hourly Water Demand** (CC-BY-4.0): 46,031 hourly rows (`weekend_to_weekday_ratio=0.9481`, `daily_cv=0.1222`, `p90_heat_demand_uplift=+0.199`, `median_night_to_avg_hourly_ratio=0.2191`) — used to calibrate synthetic baseline seasonality and heat-wave surges.
+  6. `DS-12` **NYC 311 DEP Water System Complaints** (NYC Open Data): 1,800 real municipal water complaints — deduplicated and incorporated into Module 3 English complaint classifier training.
+  7. `DS-18` **Burst Detection WDS Flows**: 35,040 hourly rows across 4 meters.
+  8. `DS-20` **Smart Meter Water Consumption** (CC-BY-4.0) & `DS-28` **KIOS Household Water Usage** (EUPL-1.2): supplementary consumption priors.
+- **19 Candidates Skipped/Unavailable:** Honestly recorded in `source_manifest.json` with exact reasons (`skipped_size_or_scope`, `unavailable`, `merged_into_DS-12`, `skipped_redundant`, `skipped_portal_js`).
 
 ## 4. Synthetic Generation Pipeline
 
 Script: `scripts/generate_synthetic_data.py` (seed `202604`, schema `synth_v1.0`):
 - **90-Day Baseline (`720` rows):** Anchored strictly to each official DMA's baseline scale with realistic weekly cycles, night-flow ratio priors from `DS-11`, and realistic sensor noise.
-- **Training/Validation/Test Episodes (`40k / 10k / 10k`):** Generated with strictly disjoint episode IDs and random seeds across 5 physical/operational regimes (`normal_operation`, `physical_leak`, `billing_batch_artifact`, `demand_surge`, `combined_leak_and_demand`) to prevent temporal or episode leakage.
+- **Training/Validation/Test Episodes (`40k / 10k / 10k`) + Hard OOD Stress-Test (`6,000` rows, `seed=202699`):** Generated with strictly disjoint episode IDs and random seeds across 5 physical/operational regimes (`normal_operation`, `physical_leak`, `billing_batch_artifact`, `demand_surge`, `combined_leak_and_demand`), realistic non-leaky routine/maintenance work orders across normal rows, and a separate ~2×-noise OOD stress split (weak incipient leaks, intermittent leaks, and 75%-unflagged silent billing spikes).

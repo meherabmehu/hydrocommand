@@ -93,7 +93,7 @@ Browser-e ei 3 ta link khule check koro:
     1. **Temporal Water Loss (`temporal-lgbm-v1.0`):** Synth PR-AUC `0.9973`, Macro F1 `0.9952`, **DS-07 External Unseen SCADA F1 `0.8829`**, **Official Holdout 2/2 PASS**.
     2. **Hydraulic & Cause (`hydraulic-multicause-lgbm-v1.0`):** 5-Class Accuracy `0.9885`, Macro F1 `0.9464`.
     3. **Multilingual NLP (`nlp-multilingual-tfidf-v1.0`):** Group-Split Acc `0.8893`, Macro F1 `0.8116`, Duplicate Pair F1 `1.0`.
-    4. **Impact & Crew Ranker (`impact-scipy-optimizer-v1.0`):** SciPy Linear Assignment + deterministic fallback, **8 / 28 external datasets downloaded**.
+    4. **Impact & Crew Ranker (`impact-scipy-optimizer-v1.0`):** SciPy Linear Assignment + deterministic fallback, **9 / 28 external datasets downloaded (incl. `DS-06` BanglaPSG)**.
 
 #### Point 1.2 — Adaptive Fusion Separation (Priority vs Likelihood vs Confidence) & Explainability
 - **Go to:** `http://localhost:3100/coordinator/queue` (Coordinator ba Analyst hishebe)
@@ -262,7 +262,7 @@ docker compose up --build -d
 Check koro repo-te ei sob documentation complete ache:
 - [ ] `README.md` — Project overview, quick start, credentials, verified results
 - [ ] `docs/ARCHITECTURE.md` — CPU-only modular monolith diagram, RBAC matrix, 19 tables
-- [ ] `docs/DATA_METHODOLOGY.md` — Official `Data_Pack` checksums, quirks, 28 external candidates (8 downloaded), synthetic pipeline
+- [ ] `docs/DATA_METHODOLOGY.md` — Official `Data_Pack` checksums, quirks, 28 external candidates (9 downloaded incl. `DS-06` BanglaPSG), synthetic + OOD stress-test pipeline
 - [ ] `docs/MODEL_EVALUATION.md` — All 4 trained models, Synth vs External DS-07 vs Official Holdout 2/2
 - [ ] `docs/RESPONSIBLE_DESIGN.md` — Human-in-the-loop safety guardrails, privacy/redaction, bilingual accessibility
 - [ ] `docs/SCENARIO_VERIFICATION.md` — Exact verified before/after table for Scenarios A–E & B+C
