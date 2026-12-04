@@ -378,7 +378,9 @@ class AdaptiveFusionEngine:
             suspected_issue = "combined_leak_and_demand"
             contributing_causes = ["physical_leak", "heat_demand_surge"]
             issue_likelihood = float(np.clip(max(raw_likelihood, (t_prob or 0.5) * 0.85), 0.0, 0.96))
-        elif t_pattern in ("persistent_physical_leak", "physical_leak_onset") or "physical_leak" in h_causes:
+        elif t_pattern in ("persistent_physical_leak", "physical_leak_onset") or (
+            h_out.get("cause_probabilities", {}).get("physical_leak", 0.0) >= 0.45 and (t_prob is None or t_prob >= 0.30)
+        ):
             suspected_issue = t_pattern if t_pattern in ("persistent_physical_leak", "physical_leak_onset") else "physical_leak_onset"
             contributing_causes = ["physical_leak"]
             if n_out.get("independent_evidence_count", 0) >= 2:

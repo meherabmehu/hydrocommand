@@ -203,7 +203,16 @@ class CitizenReportNLPIntelligence:
                     r.inferred_duplicate_of = root_id
                     break
 
-        # 4. Group into operational clusters by (resolved_dma_id, issue_category)
+        # Group into operational clusters by (resolved_dma_id, issue_category)
+        # Keep explicit duplicate_of linked to its parent's category so duplicates never inflate independent counts
+        for r in active_reports:
+            if r.duplicate_of and r.duplicate_of in report_by_id:
+                parent = report_by_id[r.duplicate_of]
+                r.issue_category = parent.issue_category
+            elif r.inferred_duplicate_of and r.inferred_duplicate_of in report_by_id:
+                parent = report_by_id[r.inferred_duplicate_of]
+                r.issue_category = parent.issue_category
+
         clusters_map: dict[tuple[Optional[str], str], list[CitizenReport]] = {}
         for r in active_reports:
             key = (r.resolved_dma_id, r.issue_category or "low_pressure")
