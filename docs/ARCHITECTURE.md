@@ -38,7 +38,7 @@ HydroCommand is engineered as a **CPU-only, production-ready modular monolith** 
                                         v
 +---------------------------------------------------------------------------------+
 |       PERSISTENT RELATIONAL DB (PostgreSQL 16 in Docker / SQLite WAL local)     |
-|  19 ORM Tables · Alembic Migrations · Trained Model Artifacts (2.9 MB joblib)   |
+|  19 ORM Tables · Alembic Migrations · Trained Ensemble Artifacts (7.5 MB joblib)|
 +---------------------------------------------------------------------------------+
 ```
 

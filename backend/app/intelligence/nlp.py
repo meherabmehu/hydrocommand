@@ -4,6 +4,7 @@ import re
 from typing import Any, Optional
 import joblib
 import numpy as np
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sqlalchemy.orm import Session
 
@@ -13,6 +14,120 @@ from app.intelligence.features import ensure_utc
 
 
 AMBIGUOUS_TOKENS = {"mirpur", "মিরপুর", "dhaka", "ঢাকা", "wasa", "ওয়াসা"}
+
+GENERIC_WATER_STOPWORDS = {
+    "water", "wasa", "dhaka", "supply", "line", "area", "road", "today", "since",
+    "morning", "from", "near", "the", "and", "for", "in", "on", "of", "to", "is", "are",
+    "পানি", "পানির", "ওয়াসা", "ওয়াসার", "ঢাকা", "এলাকায়", "এলাকা", "থেকে", "আজ", "সকাল",
+    "রাস্তায়", "লাইন", "লাইনে", "হচ্ছে", "আসছে", "করে", "এবং", "ও", "এর", "এ", "নম্বরে",
+    "pani", "panir", "wasa", "area", "te", "er", "e", "theke", "ajke", "shokal", "rasta",
+}
+
+DHAKA_ZONE_PATTERNS = {
+    "mirpur": ["mirpur", "মিরপুর", "pallabi", "পল্লবী"],
+    "dhanmondi": ["dhanmondi", "ধানমন্ডি"],
+    "gulshan": ["gulshan", "গুলশান"],
+    "uttara": ["uttara", "উত্তরা"],
+    "jatrabari": ["jatrabari", "যাত্রাবাড়ী", "kadamtali", "কদমতলী"],
+    "badda": ["badda", "বাড্ডা"],
+    "motijheel": ["motijheel", "মতিঝিল"],
+    "mohammadpur": ["mohammadpur", "মোহাম্মদপুর", "beribadh", "বেড়িবাঁধ", "বেড়িবাধ"],
+}
+
+CONCEPT_LEXICONS = {
+    "leak": [
+        "ফেটে", "লিক", "ভাঙা", "ভেঙে", "গড়িয়ে", "অপচয়", "ছিদ্র", "ফাটা", "পাইপ ফেটে", "রাস্তায় পানি",
+        "leak", "burst", "broken", "gushing", "flooding", "cracked", "hydrant", "fete", "noshto", "ber hocche", "vije",
+    ],
+    "no_water": [
+        "পানি নেই", "পানি নাই", "পানি আসে না", "পানি আসছেনা", "সরবরাহ বন্ধ", "পানি পাচ্ছি না", "পানি পাচ্ছিনা",
+        "পানি পাওয়া যাচ্ছে না", "পানির সংকট", "তীব্র সংকট", "পানি শূন্য", "পানি বন্ধ", "একদম পানি",
+        "no water", "line dry", "dry tap", "dry taps", "zero water", "supply stopped", "pani nei", "pani nai", "shukno", "bondho",
+    ],
+    "low_pressure": [
+        "চাপ কম", "পানির চাপ", "কম পানি", "পানি কম", "প্রেসার", "স্বল্পতা", "ধীরে", "অল্প পানি", "নিম্নচাপ", "ফোঁটা", "দোতলায়",
+        "low pressure", "weak pressure", "trickle", "weak flow", "pressure", "pani kom", "chap kom", "aste", "uthe na",
+    ],
+    "quality_or_billing": [
+        "দুর্গন্ধ", "ময়লা", "কাদা", "পোকা", "খাওয়ার অনুপযুক্ত", "খাওয়ার উপযুক্ত নয়", "বিল", "মিটার", "ড্রেন", "জলাবদ্ধতা", "বকেয়া", "টাকা",
+        "dirty", "smell", "smelly", "brown", "mud", "chlorine", "rust", "bill", "billing", "meter", "statement", "drain", "stormwater",
+        "moyla", "gondho", "bokea", "jolaboddho",
+    ],
+}
+
+
+class MultilingualConceptTransformer(BaseEstimator, TransformerMixin):
+    """Lightweight CPU-only Bangla/Banglish/English utility concept indicator features."""
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        from scipy import sparse
+
+        rows = []
+        for text in X:
+            s = normalize_multilingual_text(text)
+            vec = []
+            for key in ("leak", "no_water", "low_pressure", "quality_or_billing"):
+                hits = sum(1 for kw in CONCEPT_LEXICONS[key] if kw in s)
+                vec.append(float(hits > 0))
+                vec.append(float(min(hits, 4)) / 4.0)
+            # Script indicators (helps calibrate Bangla vs Banglish vs English priors)
+            has_bn = 1.0 if re.search(r"[\u0980-\u09FF]", s) else 0.0
+            has_lat = 1.0 if re.search(r"[a-z]", s) else 0.0
+            vec.extend([has_bn, has_lat])
+            rows.append(vec)
+        return sparse.csr_matrix(np.asarray(rows, dtype=float))
+
+
+def extract_zone_markers(text: str) -> set[str]:
+    """Extract normalized Dhaka zone identifiers present in a complaint."""
+    s = normalize_multilingual_text(text)
+    found = set()
+    for zone, aliases in DHAKA_ZONE_PATTERNS.items():
+        if any(a in s for a in aliases):
+            found.add(zone)
+    return found
+
+
+def strip_generic_water_tokens(text: str) -> str:
+    """Remove generic utility/location stopwords so duplicate scoring focuses on substantive issue content."""
+    s = normalize_multilingual_text(text)
+    zone_words = {w for aliases in DHAKA_ZONE_PATTERNS.values() for w in aliases}
+    toks = [t for t in s.split() if t not in GENERIC_WATER_STOPWORDS and t not in zone_words and len(t) > 1]
+    return " ".join(toks) if toks else s
+
+
+def compute_pair_duplicate_score(
+    text_a: str,
+    text_b: str,
+    cat_a: str,
+    cat_b: str,
+    char_sim: float,
+    content_sim: float,
+) -> float:
+    """
+    Category-, Zone-, and Content-Aware Multilingual Duplicate Score (0..1).
+    Prevents two different issues in the same DMA or same issue in two different DMAs
+    from falsely collapsing into a single duplicate cluster.
+    """
+    zones_a = extract_zone_markers(text_a)
+    zones_b = extract_zone_markers(text_b)
+    if zones_a and zones_b and not zones_a.intersection(zones_b):
+        return max(0.0, 0.25 * content_sim - 0.30)
+
+    base_sim = 0.55 * char_sim + 0.45 * content_sim
+    if cat_a == cat_b:
+        base_sim += 0.14
+    else:
+        base_sim -= 0.28
+
+    # Boost if both explicitly match the same zone AND same category
+    if zones_a and zones_b and zones_a.intersection(zones_b) and cat_a == cat_b:
+        base_sim += 0.08
+
+    return float(np.clip(base_sim, 0.0, 1.0))
 
 BANGLISH_MARKERS = {
     "pani", "kom", "nei", "nai", "matro", "chap", "chhap", "fete", "geche",
@@ -200,18 +315,25 @@ class CitizenReportNLPIntelligence:
                 "cluster_id": None,
             }
 
-        # 2. Compute char n-gram cosine similarity matrix for semantic/cross-report dedup
+        # 2. Compute dual-view (char_wb + stopword-stripped content) cosine similarity matrices
         texts = [_normalize_text(r.text) for r in active_reports]
-        vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)
+        content_texts = [strip_generic_water_tokens(r.text) for r in active_reports]
+        vec_char = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)
+        vec_content = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), sublinear_tf=True)
         try:
-            tfidf_mat = vec.fit_transform(texts)
-            sim_mat = (tfidf_mat @ tfidf_mat.T).toarray()
+            char_mat = vec_char.fit_transform(texts)
+            char_sim_mat = (char_mat @ char_mat.T).toarray()
         except ValueError:
-            sim_mat = np.eye(len(active_reports))
+            char_sim_mat = np.eye(len(active_reports))
+        try:
+            cont_mat = vec_content.fit_transform(content_texts)
+            cont_sim_mat = (cont_mat @ cont_mat.T).toarray()
+        except ValueError:
+            cont_sim_mat = char_sim_mat
 
-        # 3. 2-Stage Deduplication (Explicit duplicate_of + Inferred same-DMA/near-time/text similarity)
+        # 3. 2-Stage Deduplication (Explicit duplicate_of + Multi-Signal Category/Zone/Text similarity)
         report_by_id = {r.report_id: r for r in active_reports}
-        dup_threshold = (self.artifact or {}).get("dup_similarity_threshold", 0.42)
+        dup_threshold = (self.artifact or {}).get("dup_similarity_threshold", 0.45)
 
         for i, r in enumerate(active_reports):
             if r.duplicate_of and r.duplicate_of in report_by_id:
@@ -227,13 +349,20 @@ class CitizenReportNLPIntelligence:
                 if dt_hours > 6.0:
                     continue
                 same_text = _normalize_text(r.text) == _normalize_text(prev.text)
-                sim = float(sim_mat[i, j])
+                sim = compute_pair_duplicate_score(
+                    r.text,
+                    prev.text,
+                    st_r["issue_category"],
+                    st_p["issue_category"],
+                    float(char_sim_mat[i, j]),
+                    float(cont_sim_mat[i, j]),
+                )
                 same_social_burst = (
                     r.channel == "social"
                     and prev.channel == "social"
                     and st_r["issue_category"] == st_p["issue_category"]
                     and dt_hours <= 0.5
-                    and sim >= 0.28
+                    and sim >= 0.34
                 )
                 if same_text or sim >= dup_threshold or same_social_burst:
                     root_id = prev.duplicate_of or st_p["inferred_duplicate_of"] or prev.report_id

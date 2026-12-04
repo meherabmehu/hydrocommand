@@ -67,14 +67,27 @@ class TemporalIntelligence:
         flags = causal_stats["flags"]
         hist_days = causal_stats["history_days"]
 
-        x = np.array([[feats[col] for col in TEMPORAL_FEATURES]], dtype=float)
+        feat_cols = self.artifact.get("features", TEMPORAL_FEATURES) if self.artifact else TEMPORAL_FEATURES
+        x = np.array([[float(feats.get(col, 0.0)) for col in feat_cols]], dtype=float)
 
         fallback_used = False
+        ensemble_std = 0.0
+        member_probs: dict[str, float] = {}
         if self.artifact is not None and hist_days >= 5:
             clf = self.artifact["classifier"]
             iso = self.artifact["iso_forest"]
             iso_scaler = self.artifact["iso_scaler"]
-            leak_prob = float(clf.predict_proba(x)[0, 1])
+            members = self.artifact.get("members")
+            weights = self.artifact.get("member_weights")
+            if members:
+                raw_m_probs = [float(m.predict_proba(x)[0, 1]) for m in members.values()]
+                member_probs = {k: round(v, 4) for k, v in zip(members.keys(), raw_m_probs)}
+                w_arr = np.array(weights if weights else [1.0] * len(raw_m_probs), dtype=float)
+                w_arr = w_arr / np.sum(w_arr)
+                leak_prob = float(np.dot(w_arr, raw_m_probs))
+                ensemble_std = round(float(np.std(raw_m_probs)), 4)
+            else:
+                leak_prob = float(clf.predict_proba(x)[0, 1])
             iso_raw = float(-iso.decision_function(iso_scaler.transform(x))[0])
             iso_score = float(1.0 / (1.0 + np.exp(-3.0 * iso_raw)))
             version = self.model_version
@@ -113,10 +126,12 @@ class TemporalIntelligence:
         else:
             pattern = "normal_operation"
 
-        # Reliability reflects historical baseline depth and data quality flags
-        reliability = 0.90 if hist_days >= 20 else (0.68 if hist_days >= 5 else 0.42)
+        # Reliability reflects historical baseline depth, data quality flags, and ensemble agreement
+        reliability = 0.92 if hist_days >= 20 else (0.68 if hist_days >= 5 else 0.42)
         if fallback_used:
             reliability -= 0.15
+        if ensemble_std > 0.12:
+            reliability -= min(0.18, (ensemble_std - 0.12) * 0.65)
         if "stale" in flags:
             reliability -= 0.35
         if "estimated" in flags or "interpolated" in flags:
@@ -159,6 +174,8 @@ class TemporalIntelligence:
             "model_version": version,
             "leak_probability": round(leak_prob, 4),
             "anomaly_score": round(iso_score, 4),
+            "ensemble_std": ensemble_std,
+            "member_probs": member_probs,
             "reliability": reliability,
             "pattern": pattern,
             "history_window_days": base["window_days"],

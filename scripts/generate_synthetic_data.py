@@ -153,7 +153,8 @@ def compute_causal_episode_features(ep_df: pd.DataFrame) -> pd.DataFrame:
 
         med_al = float(np.median(h_al))
         mad_al = float(np.median(np.abs(h_al - med_al))) * 1.4826
-        mad_al = max(mad_al, max(2.0, med_in := float(np.median(h_in)) * 0.015))
+        med_in = float(np.median(h_in))
+        mad_al = max(mad_al, max(2.0, med_in * 0.015))
 
         nf_med[t] = med_nf
         nf_mad[t] = mad_nf

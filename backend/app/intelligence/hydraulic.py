@@ -106,7 +106,8 @@ class HydraulicStressIntelligence:
             })
 
         feats = dict(causal_stats.get("features") or {})
-        for k in HYDRAULIC_FEATURES:
+        feat_cols = self.artifact.get("features", HYDRAULIC_FEATURES) if self.artifact else HYDRAULIC_FEATURES
+        for k in set(HYDRAULIC_FEATURES) | set(feat_cols):
             feats.setdefault(k, 0.0)
         feats["pressure_drop_severity_num"] = float(max_sev)
         feats["pressure_kpa_dev"] = float(pressure_dev)
@@ -115,11 +116,21 @@ class HydraulicStressIntelligence:
         feats["open_wo_sla_urgency"] = float(max_sla_urgency)
 
         fallback_used = False
+        ensemble_std = 0.0
         if self.artifact is not None and causal_stats.get("has_data"):
             clf = self.artifact["classifier"]
             classes = self.artifact["classes"]
-            x = np.array([[feats[c] for c in HYDRAULIC_FEATURES]], dtype=float)
-            probs_arr = clf.predict_proba(x)[0]
+            x = np.array([[float(feats.get(c, 0.0)) for c in feat_cols]], dtype=float)
+            members = self.artifact.get("members")
+            weights = self.artifact.get("member_weights")
+            if members:
+                m_arrs = np.array([m.predict_proba(x)[0] for m in members.values()], dtype=float)
+                w_arr = np.array(weights if weights else [1.0] * len(m_arrs), dtype=float)
+                w_arr = w_arr / np.sum(w_arr)
+                probs_arr = np.tensordot(w_arr, m_arrs, axes=([0], [0]))
+                ensemble_std = round(float(np.mean(np.std(m_arrs, axis=0))), 4)
+            else:
+                probs_arr = clf.predict_proba(x)[0]
             cause_probs = {str(cls): round(float(p), 4) for cls, p in zip(classes, probs_arr)}
             version = self.model_version
         else:
@@ -204,6 +215,7 @@ class HydraulicStressIntelligence:
             "fallback_used": fallback_used,
             "model_version": version,
             "stress_score": stress_score,
+            "ensemble_std": ensemble_std,
             "reliability": round(reliability, 3),
             "feed_status": feed_status,
             "sensor_id": (sensor_feed or {}).get("sensor_id"),

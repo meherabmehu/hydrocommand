@@ -21,6 +21,33 @@ TEMPORAL_FEATURES = [
     "has_billing_batch_flag",
 ]
 
+PHYSICS_INTERACTION_FEATURES = [
+    "leak_joint_index",
+    "demand_co_movement",
+    "billing_divergence_index",
+    "persistence_x_cusum",
+    "ewma_to_spot_ratio",
+]
+
+# Baseline-relative, scale-invariant v2 feature sets (explicitly exclude absolute-level
+# shortcuts like apparent_loss_ratio_inflow & night_to_avg_inflow_ratio so DMAs with different
+# baseline NRW ratios or higher sensor noise never suffer level-shift false alarms)
+TEMPORAL_FEATURES_V2 = [
+    "night_flow_pct_change",
+    "night_flow_zscore_mad",
+    "night_flow_ewma_diff",
+    "night_flow_cusum",
+    "night_flow_slope_3d",
+    "night_flow_persistence_days",
+    "apparent_loss_delta_kl",
+    "apparent_loss_zscore_mad",
+    "is_negative_apparent_loss",
+    "consumption_pct_change",
+    "inflow_pct_change",
+    "inflow_consumption_gap_pct",
+    "has_billing_batch_flag",
+] + PHYSICS_INTERACTION_FEATURES
+
 HYDRAULIC_FEATURES = TEMPORAL_FEATURES + [
     "pressure_drop_severity_num",
     "pressure_kpa_dev",
@@ -28,6 +55,35 @@ HYDRAULIC_FEATURES = TEMPORAL_FEATURES + [
     "open_wo_age_days",
     "open_wo_sla_urgency",
 ]
+
+HYDRAULIC_FEATURES_V2 = TEMPORAL_FEATURES_V2 + [
+    "pressure_drop_severity_num",
+    "pressure_kpa_dev",
+    "feed_degraded_flag",
+    "open_wo_age_days",
+    "open_wo_sla_urgency",
+]
+
+
+def compute_physics_interactions(f: dict[str, float]) -> dict[str, float]:
+    """Compute strictly causal physics-informed interaction features from base DMA features."""
+    nf_z = max(0.0, float(f.get("night_flow_zscore_mad", 0.0)))
+    al_z = max(0.0, float(f.get("apparent_loss_zscore_mad", 0.0)))
+    in_pct = float(f.get("inflow_pct_change", 0.0))
+    mc_pct = float(f.get("consumption_pct_change", 0.0))
+    al_ratio = float(f.get("apparent_loss_ratio_inflow", 0.0))
+    nf_pct = float(f.get("night_flow_pct_change", 0.0))
+    ewma_diff = float(f.get("night_flow_ewma_diff", 0.0))
+    persist = float(f.get("night_flow_persistence_days", 0.0))
+    cusum = float(f.get("night_flow_cusum", 0.0))
+
+    return {
+        "leak_joint_index": float(np.clip(nf_z * al_z, 0.0, 120.0)),
+        "demand_co_movement": float(min(in_pct, mc_pct)) if (in_pct > 0.0 and mc_pct > 0.0) else 0.0,
+        "billing_divergence_index": float(max(0.0, mc_pct - in_pct) * (1.5 if al_ratio < 0.0 else 0.5)),
+        "persistence_x_cusum": float(np.clip(persist * cusum, 0.0, 200.0)),
+        "ewma_to_spot_ratio": float(np.clip(ewma_diff / (abs(nf_pct) + 0.025), -3.0, 3.0)),
+    }
 
 
 def ensure_utc(dt: datetime) -> datetime:
@@ -138,6 +194,7 @@ def compute_dma_causal_features(metric_rows: list[dict[str, Any]]) -> dict[str, 
         "night_to_avg_inflow_ratio": float(cur_nf / max(1.0, cur_in / 24.0)),
         "has_billing_batch_flag": 1.0 if "billing_batch" in latest_flags else 0.0,
     }
+    feature_vec.update(compute_physics_interactions(feature_vec))
 
     return {
         "has_data": True,
