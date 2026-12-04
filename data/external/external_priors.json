@@ -1,0 +1,50 @@
+{
+  "DS-11_german_demand": {
+    "records": 46031,
+    "days": 1918,
+    "weekend_to_weekday_ratio": 0.9481,
+    "daily_cv": 0.1222,
+    "p90_heat_demand_uplift": 0.199,
+    "median_night_to_avg_hourly_ratio": 0.2191
+  },
+  "DS-01_kios_repairs": {
+    "records": 2577,
+    "repeated_report_rate": 0.8665,
+    "severity_distribution": {
+      "Med": 0.5024,
+      "Low": 0.3897,
+      "High": 0.1079
+    }
+  },
+  "DS-02_battledim_2018": {
+    "timesteps_5min": 105120,
+    "leak_pipes": 14,
+    "median_leak_duration_days": 26.36,
+    "median_peak_leak_flow": 20.81
+  },
+  "DS-07_slovak_wdn": {
+    "hourly_records": 8737,
+    "features": 18,
+    "positive_fault_hours": 6432,
+    "fault_prevalence": 0.7362
+  },
+  "DS-12_nyc_water_complaints": {
+    "records": 800,
+    "top_descriptors": {
+      "Hydrant Running Full (WA4)": 281,
+      "Hydrant Running (WC3)": 208,
+      "Hydrant Leaking (WC1)": 75,
+      "Leak (Use Comments) (WA2)": 66,
+      "Possible Water Main Break (Use Comments) (WA1)": 44,
+      "No Water (WNW)": 41,
+      "Hydrant Defective (WC2)": 32,
+      "Dirty Water (WE)": 20
+    }
+  },
+  "DS-18_burst_flows": {
+    "hourly_records": 35040,
+    "flow_meters": 4,
+    "meter1_mean": 31.674,
+    "meter1_std": 9.028
+  }
+}

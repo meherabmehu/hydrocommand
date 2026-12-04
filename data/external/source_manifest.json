@@ -1,0 +1,407 @@
+{
+  "generated_at": "2026-12-04T05:13:24.364425+00:00",
+  "total_candidates": 28,
+  "downloaded_sources": 8,
+  "sources": [
+    {
+      "id": "DS-01",
+      "name": "KIOS Real-World Leakage Repairs Dataset",
+      "url": "https://github.com/KIOS-Research/Leakage-Repairs-Dataset",
+      "license": "EUPL-1.2",
+      "download_status": "downloaded",
+      "files_downloaded": [
+        {
+          "file": "data/processed_reports_data/leak_reports.csv",
+          "ok": true,
+          "size_bytes": 285983,
+          "sha256": "083844b32df43bbb7f1d181defa9797451cc415e9286795c043edf5db74973fd",
+          "path": "data/external/raw/DS-01/data__processed_reports_data__leak_reports.csv"
+        },
+        {
+          "file": "data/raw_flow_data/Area_2.csv",
+          "ok": true,
+          "size_bytes": 7263464,
+          "sha256": "2ea3fc83da9997550c1ba6b0df9542f7eaed0619658fedda5894fc935b7435a0",
+          "path": "data/external/raw/DS-01/data__raw_flow_data__Area_2.csv"
+        }
+      ],
+      "intended_purpose": "Real-world utility leak repair records & pipe/duration priors",
+      "reason": "Downloaded 2 compact data file(s)"
+    },
+    {
+      "id": "DS-02",
+      "name": "BattLeDIM",
+      "url": "https://zenodo.org/records/4017659",
+      "license": "cc-by-4.0",
+      "download_status": "downloaded",
+      "files_downloaded": [
+        {
+          "file": "2018_Leakages.csv",
+          "ok": true,
+          "size_bytes": 6234468,
+          "sha256": "e1abd9d549a18880d8ae704dc90c06c8a3d5aecbd2541fa091548ef392084ba6",
+          "path": "data/external/raw/DS-02/2018_Leakages.csv"
+        },
+        {
+          "file": "2019_Leakages.csv",
+          "ok": true,
+          "size_bytes": 10414660,
+          "sha256": "b2ffe56b6c2f3b6cdb6aae9aeb30b9c425ba911fff8e3716ae543a56ff7576cd",
+          "path": "data/external/raw/DS-02/2019_Leakages.csv"
+        }
+      ],
+      "intended_purpose": "Independent leak benchmark & night-flow/pressure priors",
+      "reason": "Downloaded 2 compact file(s) from Zenodo record 4017659 (full archive 525.04 MB)"
+    },
+    {
+      "id": "DS-03",
+      "name": "Stockholm Water Distribution Network",
+      "url": "https://doi.org/10.5281/zenodo.18500418",
+      "license": "cc-by-4.0",
+      "download_status": "skipped_size_or_scope",
+      "files_downloaded": [],
+      "intended_purpose": "Network hydraulic reference",
+      "reason": "Verified accessible on Zenodo (1 files, 28.44 MB total); skipped bulk archive download to keep CPU/storage budget focused on compatible tabular/text benchmarks"
+    },
+    {
+      "id": "DS-04",
+      "name": "LeakDB",
+      "url": "https://zenodo.org/records/13985057",
+      "license": "cc-by-4.0",
+      "download_status": "skipped_size_or_scope",
+      "files_downloaded": [],
+      "intended_purpose": "Benchmark leakage scenarios",
+      "reason": "Verified accessible on Zenodo (1 files, 13244.69 MB total); skipped bulk archive download to keep CPU/storage budget focused on compatible tabular/text benchmarks"
+    },
+    {
+      "id": "DS-05",
+      "name": "WDSEventDB",
+      "url": "https://zenodo.org/records/17547955",
+      "license": "cc-by-4.0",
+      "download_status": "skipped_size_or_scope",
+      "files_downloaded": [],
+      "intended_purpose": "Water distribution event anomaly benchmark",
+      "reason": "Verified accessible on Zenodo (1 files, 2.16 MB total); skipped bulk archive download to keep CPU/storage budget focused on compatible tabular/text benchmarks"
+    },
+    {
+      "id": "DS-06",
+      "name": "Bangla Public Service Grievance Dataset (BanglaPSG)",
+      "url": "https://github.com/Nusrat-Nawal/BanglaPSG",
+      "license": "unspecified",
+      "download_status": "unavailable",
+      "files_downloaded": [],
+      "intended_purpose": "Bangla citizen grievance NLP training & water-issue domain filtering",
+      "reason": "No compact CSV/JSON data files accessible via GitHub API (found 0 files)"
+    },
+    {
+      "id": "DS-07",
+      "name": "Slovak Multisource Water Network Dataset",
+      "url": "https://zenodo.org/records/15096167",
+      "license": "cc-by-4.0",
+      "download_status": "downloaded",
+      "files_downloaded": [
+        {
+          "file": "input_model_potenc_predXfault7_A.csv",
+          "ok": true,
+          "size_bytes": 818525,
+          "sha256": "5ed3fea7735eb51bdc191c4fc50d60c6e14507e88f43ead799e3016264d6e0f9",
+          "path": "data/external/raw/DS-07/input_model_potenc_predXfault7_A.csv"
+        },
+        {
+          "file": "README.txt",
+          "ok": true,
+          "size_bytes": 1441,
+          "sha256": "b70c95af86623e8f06aca43087cfc5e24206bcf8cd0d3020677fb5a6fa1f17b3",
+          "path": "data/external/raw/DS-07/README.txt"
+        }
+      ],
+      "intended_purpose": "Multisource demand/flow/pressure telemetry",
+      "reason": "Downloaded 2 compact file(s) from Zenodo record 15096167 (full archive 0.78 MB)"
+    },
+    {
+      "id": "DS-08",
+      "name": "Real-World Probabilistic Leak Localization",
+      "url": "https://zenodo.org/records/7255403",
+      "license": "cc-by-4.0",
+      "download_status": "skipped_size_or_scope",
+      "files_downloaded": [],
+      "intended_purpose": "Real-world pressure/flow leak telemetry",
+      "reason": "Verified accessible on Zenodo (1 files, 186.46 MB total); skipped bulk archive download to keep CPU/storage budget focused on compatible tabular/text benchmarks"
+    },
+    {
+      "id": "DS-09",
+      "name": "DiTEC-WDN Hydraulic Dataset",
+      "url": "https://huggingface.co/datasets/rugds/ditec-wdn",
+      "license": "CC-BY-4.0 (per HF card)",
+      "download_status": "skipped_size_or_scope",
+      "files_downloaded": [],
+      "intended_purpose": "Evaluated candidate source",
+      "reason": "Large EPANET graph/simulation parquet benchmark; skipped to stay lightweight CPU-only"
+    },
+    {
+      "id": "DS-10",
+      "name": "Yorkshire Water DMA Flow Dataset",
+      "url": "https://www.data.gov.uk/dataset/27eed403-aee2-458d-94e4-d6840c14adfd/yorkshire-water-leakage-dma-15-minute-data",
+      "license": "UK Open Government Licence",
+      "download_status": "skipped_portal_auth_or_size",
+      "files_downloaded": [],
+      "intended_purpose": "Evaluated candidate source",
+      "reason": "UK portal requires manual/large archive navigation; covered by Zenodo demand & KIOS benchmarks"
+    },
+    {
+      "id": "DS-11",
+      "name": "German Hourly Water Demand Dataset",
+      "url": "https://zenodo.org/records/11045013",
+      "license": "cc-by-4.0",
+      "download_status": "downloaded",
+      "files_downloaded": [
+        {
+          "file": "waterconsumption_noNaN.csv",
+          "ok": true,
+          "size_bytes": 1712006,
+          "sha256": "9372b6e7e5bb3a51bbaf581dd9a5deb149a09a0e152ec25fdedc1f87459e4fed",
+          "path": "data/external/raw/DS-11/waterconsumption_noNaN.csv"
+        },
+        {
+          "file": "waterconsumption_rawdata.csv",
+          "ok": true,
+          "size_bytes": 1848118,
+          "sha256": "bd621204e84c442014777353732f43bc3dd08cc5ff4413caee8507abaca004ed",
+          "path": "data/external/raw/DS-11/waterconsumption_rawdata.csv"
+        }
+      ],
+      "intended_purpose": "Real hourly water demand seasonality calibration",
+      "reason": "Downloaded 2 compact file(s) from Zenodo record 11045013 (full archive 5.03 MB)"
+    },
+    {
+      "id": "DS-12",
+      "name": "NYC Water System Complaints (DEP 311 Subset)",
+      "url": "https://data.cityofnewyork.us/Social-Services/311-Water-System-Complaints/w37s-kvtv/data",
+      "license": "NYC Open Data Public Domain / Terms of Use",
+      "download_status": "downloaded",
+      "files_downloaded": [
+        {
+          "file": "nyc_dep_water_complaints_sample.csv",
+          "ok": true,
+          "size_bytes": 98805,
+          "sha256": "3c8f04debf97637f82b6f21de89e7639b4148b31ded60e3414b0f521162aee7f",
+          "path": "data/external/raw/DS-12/nyc_dep_water_complaints_sample.csv"
+        }
+      ],
+      "intended_purpose": "English citizen water complaint text/category training & dedup benchmarking",
+      "reason": "Downloaded 1,000 real DEP water complaint records via Socrata Open Data API"
+    },
+    {
+      "id": "DS-13",
+      "name": "NYC 311 Service Requests (Full 2010-Present)",
+      "url": "https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2010-to-Present/erm2-nwe9/data",
+      "license": "NYC Open Data",
+      "download_status": "merged_into_DS-12",
+      "files_downloaded": [],
+      "intended_purpose": "Evaluated candidate source",
+      "reason": "Queried targeted DEP water-only 1,000-row subset under DS-12 instead of downloading multi-GB full 311 dump"
+    },
+    {
+      "id": "DS-14",
+      "name": "Daily Customer Water Meter Dataset (York)",
+      "url": "https://data.yorkopendata.org/dataset/daily-customer-meter-data-local-area-study",
+      "license": "UK OGL",
+      "download_status": "skipped_redundant",
+      "files_downloaded": [],
+      "intended_purpose": "Evaluated candidate source",
+      "reason": "Household-level meter study; DMA-level demand calibration covered by Zenodo & BWDF sources"
+    },
+    {
+      "id": "DS-15",
+      "name": "Experimental Water Leakage Testbed",
+      "url": "https://data.mendeley.com/datasets/tbrnp6vrnj/1",
+      "license": "CC-BY-4.0",
+      "download_status": "skipped_portal_js",
+      "files_downloaded": [],
+      "intended_purpose": "Evaluated candidate source",
+      "reason": "Mendeley Data web bundle requires interactive/JS download; tabular leak benchmarks already acquired"
+    },
+    {
+      "id": "DS-16",
+      "name": "Andean Controlled Leakage Field Dataset",
+      "url": "https://zenodo.org/records/23622401",
+      "license": "cc-by-4.0",
+      "download_status": "skipped_size_or_scope",
+      "files_downloaded": [],
+      "intended_purpose": "Controlled field leakage measurements",
+      "reason": "Verified accessible on Zenodo (4 files, 0.1 MB total); skipped bulk archive download to keep CPU/storage budget focused on compatible tabular/text benchmarks"
+    },
+    {
+      "id": "DS-17",
+      "name": "Pressure Monitoring Data for Pipeline Burst Detection",
+      "url": "https://zenodo.org/records/22073372",
+      "license": "cc-by-4.0",
+      "download_status": "skipped_size_or_scope",
+      "files_downloaded": [],
+      "intended_purpose": "Pressure transient burst reference",
+      "reason": "Verified accessible on Zenodo (0 files, 0.0 MB total); skipped bulk archive download to keep CPU/storage budget focused on compatible tabular/text benchmarks"
+    },
+    {
+      "id": "DS-18",
+      "name": "Generated Datasets for Burst Detection in WDS",
+      "url": "https://github.com/ArieleZanfei/generated-datasets-for-burst-detection-in-water-distribution-systems",
+      "license": "unspecified",
+      "download_status": "downloaded",
+      "files_downloaded": [
+        {
+          "file": "WDts1/WDts1_only_flows.csv",
+          "ok": true,
+          "size_bytes": 2027678,
+          "sha256": "3a923735c31fa1ad7120b19538261bbd18872ae5cd19849a9bce53a3aa097902",
+          "path": "data/external/raw/DS-18/WDts1__WDts1_only_flows.csv"
+        },
+        {
+          "file": "WDts3/WDts3_only_flows.csv",
+          "ok": true,
+          "size_bytes": 2040855,
+          "sha256": "82e982dbdf8f95a5e17bb2b6e7f824b0a8e51b5d77b77ac03f8062694f72397a",
+          "path": "data/external/raw/DS-18/WDts3__WDts3_only_flows.csv"
+        },
+        {
+          "file": "WDts4/WDts4_only_flows.csv",
+          "ok": true,
+          "size_bytes": 2051757,
+          "sha256": "0455edfbc5b86198a6f88c535ccca351295ecf3a76f08a36d57ff237b864ca92",
+          "path": "data/external/raw/DS-18/WDts4__WDts4_only_flows.csv"
+        }
+      ],
+      "intended_purpose": "Independent external validation benchmark for flow/burst anomaly detection",
+      "reason": "Downloaded 3 compact data file(s)"
+    },
+    {
+      "id": "DS-19",
+      "name": "Intra-Domestic Water Leaks Dataset",
+      "url": "https://github.com/rzese/Intra-Domestic-Water-Leaks-Dataset",
+      "license": "CC-BY-SA-4.0",
+      "download_status": "unavailable",
+      "files_downloaded": [],
+      "intended_purpose": "Flow distribution patterns during normal vs leak events",
+      "reason": "No compact CSV/JSON data files accessible via GitHub API (found 0 files)"
+    },
+    {
+      "id": "DS-20",
+      "name": "Smart Meter Water Consumption Measurements",
+      "url": "https://zenodo.org/records/7506076",
+      "license": "cc-by-4.0",
+      "download_status": "downloaded",
+      "files_downloaded": [
+        {
+          "file": "info.json",
+          "ok": true,
+          "size_bytes": 1479,
+          "sha256": "3de0c35486760451473f3bd84bae67a8e1c0651ea09d31cc877c7f3cd564846a",
+          "path": "data/external/raw/DS-20/info.json"
+        },
+        {
+          "file": "info.txt",
+          "ok": true,
+          "size_bytes": 4312,
+          "sha256": "01fd2b158bc8b47a67f7aac099021bf44b3e8f465a9c863f090670bae807053c",
+          "path": "data/external/raw/DS-20/info.txt"
+        }
+      ],
+      "intended_purpose": "Smart meter demand distribution",
+      "reason": "Downloaded 2 compact file(s) from Zenodo record 7506076 (full archive 189.16 MB)"
+    },
+    {
+      "id": "DS-21",
+      "name": "Urban Water Supply Network Burst Localization",
+      "url": "https://zenodo.org/records/3923929",
+      "license": "cc-by-4.0",
+      "download_status": "skipped_size_or_scope",
+      "files_downloaded": [],
+      "intended_purpose": "Burst localization telemetry",
+      "reason": "Verified accessible on Zenodo (1 files, 0.62 MB total); skipped bulk archive download to keep CPU/storage budget focused on compatible tabular/text benchmarks"
+    },
+    {
+      "id": "DS-22",
+      "name": "Self-Supervised Acoustic Leakage Detection Dataset",
+      "url": "https://zenodo.org/records/18631450",
+      "license": "cc-by-4.0",
+      "download_status": "skipped_size_or_scope",
+      "files_downloaded": [],
+      "intended_purpose": "Acoustic audio (out of tabular scope)",
+      "reason": "Verified accessible on Zenodo (3 files, 5.39 MB total); skipped bulk archive download to keep CPU/storage budget focused on compatible tabular/text benchmarks"
+    },
+    {
+      "id": "DS-23",
+      "name": "Cross-Country Real-World Water Demand Forecasting Dataset",
+      "url": "https://zenodo.org/records/21997262",
+      "license": "mit-license",
+      "download_status": "skipped_size_or_scope",
+      "files_downloaded": [],
+      "intended_purpose": "Cross-country water demand benchmark",
+      "reason": "Verified accessible on Zenodo (1 files, 3.55 MB total); skipped bulk archive download to keep CPU/storage budget focused on compatible tabular/text benchmarks"
+    },
+    {
+      "id": "DS-24",
+      "name": "Battle of Water Demand Forecasting (BWDF)",
+      "url": "https://github.com/WaterFutures/wf4bwdf",
+      "license": "MIT",
+      "download_status": "unavailable",
+      "files_downloaded": [],
+      "intended_purpose": "Real DMA water demand seasonality & diurnal variation calibration",
+      "reason": "No compact CSV/JSON data files accessible via GitHub API (found 0 files)"
+    },
+    {
+      "id": "DS-25",
+      "name": "SOWEKI Water Demand Dataset",
+      "url": "https://zenodo.org/records/19627517",
+      "license": "cc-by-4.0",
+      "download_status": "skipped_size_or_scope",
+      "files_downloaded": [],
+      "intended_purpose": "Water demand forecasting reference",
+      "reason": "Verified accessible on Zenodo (11 files, 23.8 MB total); skipped bulk archive download to keep CPU/storage budget focused on compatible tabular/text benchmarks"
+    },
+    {
+      "id": "DS-26",
+      "name": "Toronto Historical Watermain Breaks",
+      "url": "https://open.toronto.ca/dataset/watermain-breaks",
+      "license": "Open Government Licence \u2013 Toronto",
+      "download_status": "skipped_redundant",
+      "files_downloaded": [],
+      "intended_purpose": "Evaluated candidate source",
+      "reason": "Pipe-break geospatial point catalog; leak repair priors already acquired from KIOS DS-01"
+    },
+    {
+      "id": "DS-27",
+      "name": "Kitchener Water Main Breaks",
+      "url": "https://open-kitchenergis.opendata.arcgis.com/datasets/water-main-breaks/explore",
+      "license": "Open Data Licence \u2013 Kitchener",
+      "download_status": "skipped_redundant",
+      "files_downloaded": [],
+      "intended_purpose": "Evaluated candidate source",
+      "reason": "Municipal break log; covered by KIOS DS-01"
+    },
+    {
+      "id": "DS-28",
+      "name": "KIOS Household Water Usage Dataset",
+      "url": "https://github.com/KIOS-Research/Water-Usage-Dataset",
+      "license": "EUPL-1.2",
+      "download_status": "downloaded",
+      "files_downloaded": [
+        {
+          "file": "Dataset/Testset.csv",
+          "ok": true,
+          "size_bytes": 5092767,
+          "sha256": "cefdf86aba796e321e542ff97bfded2cc07b00ec60f1d259e1d8ec88f51bce45",
+          "path": "data/external/raw/DS-28/Dataset__Testset.csv"
+        },
+        {
+          "file": "Dataset/Validationset.csv",
+          "ok": true,
+          "size_bytes": 5143536,
+          "sha256": "8d7515681f3e8978a14a3992a0c268e10da5de370c8c7294ff8c7cc7a905aa6b",
+          "path": "data/external/raw/DS-28/Dataset__Validationset.csv"
+        }
+      ],
+      "intended_purpose": "Demand variability calibration for synthetic baseline generator",
+      "reason": "Downloaded 2 compact data file(s)"
+    }
+  ]
+}
