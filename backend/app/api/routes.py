@@ -81,15 +81,14 @@ def get_evaluated_queue(db: Session, force_refresh: bool = False) -> dict[str, A
     with _queue_lock:
         if not force_refresh and _cached_queue is not None:
             return _cached_queue
-    result = fusion_engine.evaluate_all_dmas(db, persist_snapshots=False)
-    degraded_cnt = sum(1 for q in result["queue"] if q["degraded_mode"])
-    DEGRADED_DMAS_GAUGE.set(degraded_cnt)
-    if result["disabled_roles"]:
-        FALLBACK_ACTIVATIONS_TOTAL.inc()
-        telemetry.fallback_count += 1
-    with _queue_lock:
+        result = fusion_engine.evaluate_all_dmas(db, persist_snapshots=False)
+        degraded_cnt = sum(1 for q in result["queue"] if q["degraded_mode"])
+        DEGRADED_DMAS_GAUGE.set(degraded_cnt)
+        if result["disabled_roles"]:
+            FALLBACK_ACTIVATIONS_TOTAL.inc()
+            telemetry.fallback_count += 1
         _cached_queue = result
-    return result
+        return result
 
 
 # -------------------- Request Schemas --------------------
@@ -856,6 +855,9 @@ def override_report_location(
         )
     )
     db.commit()
+    from app.ingestion.validator import parse_iso_utc
+    clock = parse_iso_utc(get_system_state(db, "replay_clock", get_settings().default_replay_clock))
+    fusion_engine.nlp.process_all_reports(db, clock, persist=True)
     invalidate_queue_cache()
     return {"report_id": report_id, "resolved_dma_id": rep.resolved_dma_id, "override_by": current_user.username}
 
@@ -1057,14 +1059,19 @@ async def upload_csv_ingest(
         raise HTTPException(status_code=503, detail="Platform is in read-only degraded mode.")
     if entity_type not in ("dma_metrics", "citizen_reports", "work_orders", "pressure_events"):
         raise HTTPException(status_code=400, detail=f"Unsupported upload entity_type '{entity_type}'.")
+    safe_name = Path(file.filename or f"upload_{entity_type}.csv").name
+    if not safe_name.lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Only .csv files are permitted for ingestion upload.")
     raw_bytes = await file.read()
+    if len(raw_bytes) == 0:
+        raise HTTPException(status_code=400, detail="Uploaded CSV file is empty.")
     if len(raw_bytes) > 5 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Upload exceeds 5 MB limit.")
     res = ingest_csv_text(
         db=db,
         entity_type=entity_type,
         csv_text=raw_bytes.decode("utf-8-sig", errors="replace"),
-        source_name=file.filename or f"upload_{entity_type}.csv",
+        source_name=safe_name,
         source_provenance="admin_upload",
         triggered_by=current_user.username,
     )
@@ -1084,14 +1091,18 @@ def download_rejected_csv(
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(["id", "run_id", "entity_type", "row_number", "error_reason", "sanitized_payload", "created_at"])
+    def _csv_safe(val: Any) -> Any:
+        s = str(val)
+        return f"'{s}" if s and s[0] in ("=", "+", "-", "@") else s
+
     for r in rows:
         writer.writerow([
             r.id,
             r.run_id,
             r.entity_type,
             r.row_number,
-            r.error_reason,
-            json.dumps(r.raw_payload, ensure_ascii=False),
+            _csv_safe(r.error_reason),
+            _csv_safe(json.dumps(r.raw_payload, ensure_ascii=False)),
             r.created_at.isoformat() if r.created_at else "",
         ])
     buf.seek(0)

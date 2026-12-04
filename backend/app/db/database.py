@@ -8,12 +8,15 @@ connect_args = {}
 if settings.database_url.startswith("sqlite"):
     connect_args = {"check_same_thread": False, "timeout": 30}
 
-engine = create_engine(
-    settings.database_url,
-    connect_args=connect_args,
-    pool_pre_ping=True,
-    future=True,
-)
+engine_kwargs = {
+    "connect_args": connect_args,
+    "pool_pre_ping": True,
+    "future": True,
+}
+if not settings.database_url.startswith("sqlite"):
+    engine_kwargs.update({"pool_size": 15, "max_overflow": 25, "pool_timeout": 30})
+
+engine = create_engine(settings.database_url, **engine_kwargs)
 
 if settings.database_url.startswith("sqlite"):
     @event.listens_for(engine, "connect")

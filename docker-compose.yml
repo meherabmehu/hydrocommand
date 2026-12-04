@@ -23,6 +23,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-hydrocommand}:${POSTGRES_PASSWORD:-hydrocommand_dev_pw}@postgres:5432/${POSTGRES_DB:-hydrocommand}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production-hydrocommand-2026}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3100,http://127.0.0.1:3100}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
       ENABLE_DEMO_ACCOUNTS: ${ENABLE_DEMO_ACCOUNTS:-true}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     ports:

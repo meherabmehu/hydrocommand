@@ -38,10 +38,11 @@ class Settings(BaseModel):
         o.strip()
         for o in os.getenv(
             "CORS_ORIGINS",
-            "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001",
+            "http://localhost:3100,http://127.0.0.1:3100,http://localhost:3000,http://127.0.0.1:3000",
         ).split(",")
         if o.strip()
     ]
+    environment: str = os.getenv("ENVIRONMENT", "development")
     enable_demo_accounts: bool = os.getenv("ENABLE_DEMO_ACCOUNTS", "true").lower() == "true"
     default_replay_clock: str = "2025-12-01T18:00:00Z"
 

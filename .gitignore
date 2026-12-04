@@ -7,11 +7,14 @@ venv/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.coverage
+coverage.xml
 
 # Node / Next.js
 frontend/node_modules/
 frontend/.next/
 frontend/out/
+frontend/next-env.d.ts
 npm-debug.log*
 
 # Environment & Secrets
@@ -23,6 +26,8 @@ npm-debug.log*
 
 # Local runtime databases & logs
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
 *.sqlite3
 *.log

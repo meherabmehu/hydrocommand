@@ -11,10 +11,13 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-_TEST_DB = Path(tempfile.gettempdir()) / "hydrocommand_pytest.db"
-if _TEST_DB.exists():
-    _TEST_DB.unlink()
-os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB}"
+if os.getenv("TEST_DATABASE_URL"):
+    os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
+else:
+    _TEST_DB = Path(tempfile.gettempdir()) / "hydrocommand_pytest.db"
+    if _TEST_DB.exists():
+        _TEST_DB.unlink()
+    os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB}"
 
 from fastapi.testclient import TestClient  # noqa: E402
 from app.main import app  # noqa: E402

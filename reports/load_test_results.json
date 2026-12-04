@@ -1,67 +1,96 @@
 {
-  "generated_at_utc": "2026-12-04T05:53:22.420619+00:00",
-  "target_url": "http://127.0.0.1:8000",
-  "environment": "CPU-only sandbox (2 vCPU, 1.9 GiB RAM, FastAPI + SQLite WAL, uvicorn)",
+  "generated_at_utc": "2026-12-04T07:13:07.729611+00:00",
+  "target_url": "http://127.0.0.1:8105",
+  "environment": "CPU-only sandbox (2 vCPU, 1.9 GiB RAM, FastAPI + PostgreSQL 17.12, uvicorn 2 workers)",
+  "stage_duration_sec": 30.0,
   "endpoints_tested": [
-    "/health",
-    "/api/v1/dashboard",
-    "/api/v1/queue",
-    "/api/v1/map",
-    "/api/v1/cases",
-    "/api/v1/analytics/timeseries?dma_id=DMA-GUL-014",
-    "/api/v1/reports",
-    "/api/v1/admin/health"
+    "GET /health",
+    "GET /api/v1/dashboard",
+    "GET /api/v1/queue",
+    "GET /api/v1/map",
+    "GET /api/v1/cases",
+    "GET /api/v1/analytics/timeseries?dma_id=DMA-GUL-014",
+    "GET /api/v1/reports",
+    "GET /api/v1/admin/health",
+    "POST /api/v1/cases (mixed write stage)"
   ],
   "levels": [
     {
+      "stage": "sustained_read_10u",
       "concurrency": 10,
-      "requests_per_user": 8,
-      "total_requests": 80,
-      "wall_time_sec": 0.466,
-      "throughput_rps": 171.77,
-      "p50_ms": 48.78,
-      "p95_ms": 108.69,
-      "p99_ms": 128.73,
-      "mean_ms": 55.41,
-      "max_ms": 136.04,
+      "target_duration_sec": 30.0,
+      "wall_time_sec": 30.041,
+      "total_requests": 7386,
+      "writes_completed": 0,
+      "throughput_rps": 245.86,
+      "p50_ms": 36.83,
+      "p95_ms": 81.58,
+      "p99_ms": 113.79,
+      "mean_ms": 40.65,
+      "max_ms": 311.39,
       "errors": 0,
       "error_rate_pct": 0.0,
       "status_counts": {
-        "200": 80
+        "200": 7386
       }
     },
     {
+      "stage": "sustained_read_25u",
       "concurrency": 25,
-      "requests_per_user": 6,
-      "total_requests": 150,
-      "wall_time_sec": 0.804,
-      "throughput_rps": 186.67,
-      "p50_ms": 131.4,
-      "p95_ms": 198.94,
-      "p99_ms": 226.77,
-      "mean_ms": 125.36,
-      "max_ms": 251.18,
+      "target_duration_sec": 30.0,
+      "wall_time_sec": 30.114,
+      "total_requests": 6335,
+      "writes_completed": 0,
+      "throughput_rps": 210.37,
+      "p50_ms": 93.82,
+      "p95_ms": 303.91,
+      "p99_ms": 469.8,
+      "mean_ms": 118.64,
+      "max_ms": 736.49,
       "errors": 0,
       "error_rate_pct": 0.0,
       "status_counts": {
-        "200": 150
+        "200": 6335
       }
     },
     {
+      "stage": "sustained_read_50u",
       "concurrency": 50,
-      "requests_per_user": 5,
-      "total_requests": 250,
-      "wall_time_sec": 1.332,
-      "throughput_rps": 187.71,
-      "p50_ms": 250.8,
-      "p95_ms": 464.63,
-      "p99_ms": 606.06,
-      "mean_ms": 230.9,
-      "max_ms": 665.51,
+      "target_duration_sec": 30.0,
+      "wall_time_sec": 30.264,
+      "total_requests": 4697,
+      "writes_completed": 0,
+      "throughput_rps": 155.2,
+      "p50_ms": 221.9,
+      "p95_ms": 947.4,
+      "p99_ms": 1441.94,
+      "mean_ms": 320.79,
+      "max_ms": 2552.9,
+      "errors": 2,
+      "error_rate_pct": 0.04,
+      "status_counts": {
+        "200": 4695,
+        "exception": 2
+      }
+    },
+    {
+      "stage": "mixed_read_write",
+      "concurrency": 20,
+      "target_duration_sec": 20.0,
+      "wall_time_sec": 21.308,
+      "total_requests": 691,
+      "writes_completed": 136,
+      "throughput_rps": 32.43,
+      "p50_ms": 427.04,
+      "p95_ms": 2426.73,
+      "p99_ms": 4407.9,
+      "mean_ms": 592.4,
+      "max_ms": 4891.58,
       "errors": 0,
       "error_rate_pct": 0.0,
       "status_counts": {
-        "200": 250
+        "200": 555,
+        "201": 136
       }
     }
   ]

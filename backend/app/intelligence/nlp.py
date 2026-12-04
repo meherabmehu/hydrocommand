@@ -141,10 +141,13 @@ class CitizenReportNLPIntelligence:
 
         return None, 0.15, True
 
-    def process_all_reports(self, db: Session, replay_clock: datetime) -> dict[str, Any]:
+    def process_all_reports(self, db: Session, replay_clock: datetime, persist: bool = True) -> dict[str, Any]:
         """
         Analyze, resolve, deduplicate, and cluster all reports up to replay_clock.
-        Preserves every original CitizenReport row; updates cluster linkage and ComplaintCluster table.
+        Preserves every original CitizenReport row.
+        When persist=True (ingestion/replay/override), safely updates cluster linkage & ComplaintCluster
+        using a PostgreSQL advisory transaction lock to prevent concurrent UniqueViolation races.
+        When persist=False (concurrent read-cache refreshes), computes purely in memory with zero DB writes.
         """
         clock = ensure_utc(replay_clock)
         dmas = {d.dma_id: d for d in db.query(DMA).all()}
@@ -160,16 +163,20 @@ class CitizenReportNLPIntelligence:
         if not active_reports:
             return {"per_dma": {}, "clusters": [], "ambiguous_count": 0, "total_reports": 0}
 
-        # 1. Classify and resolve location for every report
+        # 1. Classify and resolve location for every report in local state (avoiding dirty ORM writes when persist=False)
+        state: dict[str, dict[str, Any]] = {}
         for r in active_reports:
             cat, sev = self.classify_text(r.text)
-            r.issue_category = cat
-            r.severity_est = sev
             dma_id, loc_conf, is_ambig = self.resolve_location(r, gazetteer, dmas)
-            r.resolved_dma_id = dma_id
-            r.location_confidence = loc_conf
-            r.location_ambiguous = is_ambig
-            r.inferred_duplicate_of = None
+            state[r.report_id] = {
+                "issue_category": cat,
+                "severity_est": sev,
+                "resolved_dma_id": dma_id,
+                "location_confidence": loc_conf,
+                "location_ambiguous": is_ambig,
+                "inferred_duplicate_of": None,
+                "cluster_id": None,
+            }
 
         # 2. Compute char n-gram cosine similarity matrix for semantic/cross-report dedup
         texts = [_normalize_text(r.text) for r in active_reports]
@@ -187,10 +194,12 @@ class CitizenReportNLPIntelligence:
         for i, r in enumerate(active_reports):
             if r.duplicate_of and r.duplicate_of in report_by_id:
                 continue  # Already explicitly linked
+            st_r = state[r.report_id]
             # Look back at earlier reports in same DMA within 6 hours
             for j in range(i):
                 prev = active_reports[j]
-                if r.resolved_dma_id != prev.resolved_dma_id:
+                st_p = state[prev.report_id]
+                if st_r["resolved_dma_id"] != st_p["resolved_dma_id"]:
                     continue
                 dt_hours = abs((ensure_utc(r.ts) - ensure_utc(prev.ts)).total_seconds()) / 3600.0
                 if dt_hours > 6.0:
@@ -200,40 +209,44 @@ class CitizenReportNLPIntelligence:
                 same_social_burst = (
                     r.channel == "social"
                     and prev.channel == "social"
-                    and r.issue_category == prev.issue_category
+                    and st_r["issue_category"] == st_p["issue_category"]
                     and dt_hours <= 0.5
                     and sim >= 0.28
                 )
                 if same_text or sim >= dup_threshold or same_social_burst:
-                    root_id = prev.duplicate_of or prev.inferred_duplicate_of or prev.report_id
-                    r.inferred_duplicate_of = root_id
+                    root_id = prev.duplicate_of or st_p["inferred_duplicate_of"] or prev.report_id
+                    st_r["inferred_duplicate_of"] = root_id
                     break
 
         # Group into operational clusters by (resolved_dma_id, issue_category)
         # Keep explicit duplicate_of linked to its parent's category so duplicates never inflate independent counts
         for r in active_reports:
+            st_r = state[r.report_id]
             if r.duplicate_of and r.duplicate_of in report_by_id:
-                parent = report_by_id[r.duplicate_of]
-                r.issue_category = parent.issue_category
-            elif r.inferred_duplicate_of and r.inferred_duplicate_of in report_by_id:
-                parent = report_by_id[r.inferred_duplicate_of]
-                r.issue_category = parent.issue_category
+                st_r["issue_category"] = state[r.duplicate_of]["issue_category"]
+            elif st_r["inferred_duplicate_of"] and st_r["inferred_duplicate_of"] in report_by_id:
+                st_r["issue_category"] = state[st_r["inferred_duplicate_of"]]["issue_category"]
 
         clusters_map: dict[tuple[Optional[str], str], list[CitizenReport]] = {}
         for r in active_reports:
-            key = (r.resolved_dma_id, r.issue_category or "low_pressure")
+            st_r = state[r.report_id]
+            key = (st_r["resolved_dma_id"], st_r["issue_category"] or "low_pressure")
             clusters_map.setdefault(key, []).append(r)
 
-        db.query(ComplaintCluster).delete()
-        cluster_rows = []
+        if persist:
+            from sqlalchemy import text as sa_text
+            if db.bind is not None and db.bind.dialect.name == "postgresql":
+                db.execute(sa_text("SELECT pg_advisory_xact_lock(942101)"))
+            db.query(ComplaintCluster).delete()
+
         per_dma: dict[str, dict[str, Any]] = {}
 
         for idx, ((dma_id, cat), group) in enumerate(sorted(clusters_map.items(), key=lambda x: (x[0][0] or "ZZZ", x[0][1])), start=1):
             cid = f"CLU-{dma_id or 'AMBIG'}-{idx:02d}"
             raw_cnt = len(group)
-            dup_cnt = sum(1 for r in group if r.duplicate_of or r.inferred_duplicate_of)
+            dup_cnt = sum(1 for r in group if r.duplicate_of or state[r.report_id]["inferred_duplicate_of"])
             # Independent evidence counts unique non-duplicate reports, weighting multi-channel diversity
-            unique_reports = [r for r in group if not (r.duplicate_of or r.inferred_duplicate_of)]
+            unique_reports = [r for r in group if not (r.duplicate_of or state[r.report_id]["inferred_duplicate_of"])]
             channels = {r.channel for r in unique_reports}
             indep_cnt = max(1, len(unique_reports))
             # If all reports are social-only burst in <30 min, discount independent witness count conservatively
@@ -241,29 +254,36 @@ class CitizenReportNLPIntelligence:
             if channels == {"social"} and raw_cnt >= 4 and span_mins <= 45:
                 indep_cnt = min(indep_cnt, max(2, int(np.ceil(len(unique_reports) * 0.6))))
 
-            avg_loc_conf = float(np.mean([r.location_confidence for r in group]))
-            sev = "high" if any(r.severity_est == "high" for r in group) else "medium"
-            is_ambig = dma_id is None or any(r.location_ambiguous for r in group)
+            avg_loc_conf = float(np.mean([state[r.report_id]["location_confidence"] for r in group]))
+            sev = "high" if any(state[r.report_id]["severity_est"] == "high" for r in group) else "medium"
+            is_ambig = dma_id is None or any(state[r.report_id]["location_ambiguous"] for r in group)
 
-            for r in group:
-                r.cluster_id = cid
+            if persist:
+                for r in group:
+                    st_r = state[r.report_id]
+                    r.issue_category = st_r["issue_category"]
+                    r.severity_est = st_r["severity_est"]
+                    r.resolved_dma_id = st_r["resolved_dma_id"]
+                    r.location_confidence = st_r["location_confidence"]
+                    r.location_ambiguous = st_r["location_ambiguous"]
+                    r.inferred_duplicate_of = st_r["inferred_duplicate_of"]
+                    r.cluster_id = cid
 
-            cl = ComplaintCluster(
-                cluster_id=cid,
-                dma_id=dma_id,
-                issue_category=cat,
-                raw_report_count=raw_cnt,
-                independent_evidence_count=indep_cnt,
-                duplicate_count=dup_cnt,
-                severity_est=sev,
-                mapping_reliability=round(avg_loc_conf, 3),
-                is_ambiguous=is_ambig,
-                representative_text=group[0].text,
-                first_ts=ensure_utc(group[0].ts),
-                last_ts=ensure_utc(group[-1].ts),
-            )
-            db.add(cl)
-            cluster_rows.append(cl)
+                cl = ComplaintCluster(
+                    cluster_id=cid,
+                    dma_id=dma_id,
+                    issue_category=cat,
+                    raw_report_count=raw_cnt,
+                    independent_evidence_count=indep_cnt,
+                    duplicate_count=dup_cnt,
+                    severity_est=sev,
+                    mapping_reliability=round(avg_loc_conf, 3),
+                    is_ambiguous=is_ambig,
+                    representative_text=group[0].text,
+                    first_ts=ensure_utc(group[0].ts),
+                    last_ts=ensure_utc(group[-1].ts),
+                )
+                db.add(cl)
 
             if dma_id:
                 entry = per_dma.setdefault(
@@ -300,13 +320,14 @@ class CitizenReportNLPIntelligence:
                 if not entry["latest_report_ts"] or last_iso > entry["latest_report_ts"]:
                     entry["latest_report_ts"] = last_iso
 
-        db.commit()
+        if persist:
+            db.commit()
 
         return {
             "per_dma": per_dma,
-            "ambiguous_count": sum(1 for r in active_reports if r.location_ambiguous),
+            "ambiguous_count": sum(1 for r in active_reports if state[r.report_id]["location_ambiguous"]),
             "total_reports": len(active_reports),
-            "total_duplicates": sum(1 for r in active_reports if r.duplicate_of or r.inferred_duplicate_of),
+            "total_duplicates": sum(1 for r in active_reports if r.duplicate_of or state[r.report_id]["inferred_duplicate_of"]),
         }
 
     def evaluate_dma(

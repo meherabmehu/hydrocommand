@@ -16,6 +16,11 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if (
+        settings.environment.lower() == "production"
+        and settings.jwt_secret_key == "hydrocommand-dev-session-key-change-in-prod"
+    ):
+        log_json("WARNING", "insecure_jwt_secret", message="Default JWT_SECRET_KEY detected in production; set JWT_SECRET_KEY env var.")
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
@@ -38,11 +43,22 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allows local dev, Docker, and e2b live preview proxy hosts cleanly
+    allow_origins=settings.cors_origins,
+    allow_origin_regex=r"https://.*\.e2b\.app",
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
 )
+
+
+@app.middleware("http")
+async def security_headers_middleware(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
+
 app.middleware("http")(observability_middleware)
 
 app.include_router(router)

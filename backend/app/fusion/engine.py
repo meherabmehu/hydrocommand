@@ -88,7 +88,7 @@ class AdaptiveFusionEngine:
 
         # Run Module 3 (NLP) corpus-wide deduplication & clustering first (unless disabled)
         if "nlp" not in disabled_roles:
-            nlp_corpus = self.nlp.process_all_reports(db, replay_clock)
+            nlp_corpus = self.nlp.process_all_reports(db, replay_clock, persist=persist_snapshots)
         else:
             nlp_corpus = {"per_dma": {}, "ambiguous_count": 0, "total_reports": 0, "total_duplicates": 0}
 
