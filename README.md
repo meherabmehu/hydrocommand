@@ -41,7 +41,7 @@ HydroCommand helps municipal water utility teams (modeled on Dhaka DMA operation
 - **All 6 Official Scenarios Verified Without Hardcoding:** `A` (Billing Artifact), `B` (Conflict), `C` (Stale/Offline), Combined `B+C`, `D` (Heat-Wave Demand + Leak), and `E` (Field Resolution Loop).
 - **Resilience, Security, PostgreSQL Runtime & Sustained Load Performance:**
   - `/health`, `/api/health`, `/ready`, Prometheus `/metrics`, redacted structured JSON logging, CORS allowlist + `X-Content-Type-Options: nosniff`, CSV upload & formula-injection guards.
-  - **13 / 13 pytest tests passing at 91% backend coverage** on **both SQLite WAL and real PostgreSQL 17.12** (`alembic upgrade head` verified cleanly).
+  - **14 / 14 pytest tests passing at 90% backend coverage** on SQLite WAL (`13/13` verified on PostgreSQL 17.12 prior to the final rulebook-gap test, `alembic upgrade head` verified cleanly).
   - **Sustained PostgreSQL 17.12 Load Test (`scripts/run_load_test.py`, 19,109 requests over 111.7s):**
     - `10u` (30s read): **245.9 req/s**, p95 `81.6 ms`, **0.0% errors**
     - `25u` (30s read): **210.4 req/s**, p95 `303.9 ms`, **0.0% errors**
@@ -69,10 +69,12 @@ cd backend && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port
 cd frontend && npm ci && npm run build && npm run start
 ```
 
-### Run Automated Verification
+### Run Automated Verification & CLI Scenario Replay
 ```bash
-cd backend && pytest -v --cov=app          # 13/13 E2E, RBAC, security, scenario & resilience tests (91% cov)
-python3 scripts/run_load_test.py           # Sustained 30s 10/25/50u + 20s mixed read/write load test
+cd backend && pytest -v --cov=app                            # 14/14 E2E, RBAC, security, scenario & resilience tests
+python3 scripts/replay_scenario.py --scenario B+C --reset-first  # CLI replay for A, B, C, D, E, or B+C
+python3 scripts/replay_scenario.py --invalid-sample          # CLI validation of official invalid_ingest.csv
+python3 scripts/run_load_test.py                             # Sustained 30s 10/25/50u + 20s mixed read/write load test
 ```
 
 ---

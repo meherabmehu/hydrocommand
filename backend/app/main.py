@@ -22,9 +22,12 @@ async def lifespan(_app: FastAPI):
     ):
         log_json("WARNING", "insecure_jwt_secret", message="Default JWT_SECRET_KEY detected in production; set JWT_SECRET_KEY env var.")
     Base.metadata.create_all(bind=engine)
+    # Auto-bootstrap official Data_Pack + 90-day baseline on an empty database (race-safe across multi-worker PG startup)
     db = SessionLocal()
     try:
-        # Auto-bootstrap official Data_Pack + 90-day baseline on an empty database
+        dialect = db.bind.dialect.name if db.bind is not None else "sqlite"
+        if dialect == "postgresql":
+            db.execute(text("SELECT pg_advisory_xact_lock(942100)"))
         if db.query(DMA).count() == 0:
             log_json("INFO", "bootstrap_start", message="Empty database detected; loading official Data_Pack + 90d baseline")
             reset_to_baseline(db, fusion_engine, actor_username="system_bootstrap", actor_role="system")

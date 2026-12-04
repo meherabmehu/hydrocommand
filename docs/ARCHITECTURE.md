@@ -9,14 +9,14 @@ HydroCommand is engineered as a **CPU-only, production-ready modular monolith** 
 |                         OPERATORS & UTILITY STAFF                               |
 |  Control Room Coordinator | Field Crew (Mobile) | NRW Analyst | System Admin    |
 +---------------------------------------+-----------------------------------------+
-                                        | HTTP/HTTPS (Port 3000)
+                                        | HTTP/HTTPS (Port 3100)
                                         v
 +---------------------------------------------------------------------------------+
 |               FRONTEND — Next.js 14 (App Router) + Tailwind CSS                 |
 |  14 Role-Scoped Pages · Leaflet + OSM (with Offline SVG Fallback) · Recharts    |
 |  Relative API Proxy (/api/* -> BACKEND_INTERNAL_URL) · EN / বাংলা Toggle         |
 +---------------------------------------+-----------------------------------------+
-                                        | Internal Proxy (Port 8000)
+                                        | Internal Proxy (Port 8100)
                                         v
 +---------------------------------------------------------------------------------+
 |                  BACKEND — FastAPI + Pydantic + SQLAlchemy 2.0                  |
@@ -38,7 +38,7 @@ HydroCommand is engineered as a **CPU-only, production-ready modular monolith** 
                                         v
 +---------------------------------------------------------------------------------+
 |       PERSISTENT RELATIONAL DB (PostgreSQL 16 in Docker / SQLite WAL local)     |
-|  19 ORM Tables · Alembic Migrations · Trained Model Artifacts (2.4 MB joblib)   |
+|  19 ORM Tables · Alembic Migrations · Trained Model Artifacts (2.9 MB joblib)   |
 +---------------------------------------------------------------------------------+
 ```
 

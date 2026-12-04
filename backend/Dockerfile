@@ -17,6 +17,7 @@ RUN pip install --upgrade pip && pip install -r /app/backend/requirements.txt
 COPY backend /app/backend
 COPY data /app/data
 COPY reports /app/reports
+COPY scripts /app/scripts
 
 WORKDIR /app/backend
 EXPOSE 8100

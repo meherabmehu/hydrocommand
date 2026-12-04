@@ -14,12 +14,34 @@ from app.intelligence.features import ensure_utc
 
 AMBIGUOUS_TOKENS = {"mirpur", "মিরপুর", "dhaka", "ঢাকা", "wasa", "ওয়াসা"}
 
+BANGLISH_MARKERS = {
+    "pani", "kom", "nei", "nai", "matro", "chap", "chhap", "fete", "geche",
+    "ase", "asena", "ashena", "rasta", "elaka", "basa", "basha", "rat", "sokal",
+    "bikal", "khub", "ekdom", "onek", "dorkar", "paip", "kono", "thake",
+}
+
 LEXICON_SEVERITY = {
     "no_water": "high",
     "suspected_leak": "high",
     "low_pressure": "medium",
     "water_quality_or_other": "low",
 }
+
+
+def detect_language(text: str) -> str:
+    """Detect actual script/language: 'bn' (Bangla), 'banglish' (Romanized Bangla), 'mixed', or 'en'."""
+    raw = str(text or "")
+    has_bn = bool(re.search(r"[\u0980-\u09FF]", raw))
+    latin_tokens = re.findall(r"[a-zA-Z]+", raw.lower())
+    has_latin = len(latin_tokens) > 0
+    if has_bn and has_latin:
+        return "mixed"
+    if has_bn:
+        return "bn"
+    token_set = set(latin_tokens)
+    if token_set.intersection(BANGLISH_MARKERS) or re.search(r"\b(?:road|mirpur|dhanmondi|gulshan|uttara)\s+\d*\s*e\b", raw.lower()):
+        return "banglish"
+    return "en"
 
 
 def normalize_multilingual_text(text: str) -> str:

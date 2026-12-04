@@ -5,13 +5,15 @@ import {
   AlertCircle,
   CheckCircle2,
   ClipboardCheck,
+  Download,
+  History,
   RefreshCw,
   ShieldAlert,
   UserCheck,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { CaseStatusBadge } from "@/components/Badges";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getStoredToken } from "@/lib/api";
 
 export default function CoordinatorCasesPage() {
   const [cases, setCases] = useState<any[]>([]);
@@ -29,11 +31,13 @@ export default function CoordinatorCasesPage() {
       const [cRes, crRes] = await Promise.all([apiFetch("/api/v1/cases"), apiFetch("/api/v1/crews")]);
       setCases(cRes.cases || []);
       setCrews(crRes.crews || []);
-      if (!selectedId && cRes.cases?.[0]?.case_id) {
-        setSelectedId(cRes.cases[0].case_id);
+      if (!selectedId && cRes.cases?.length) {
+        const highCase = cRes.cases.find((c: any) => c.priority_level === "high") || cRes.cases[0];
+        setSelectedId(highCase.case_id);
       }
-      if (!assignCrewId && crRes.crews?.[0]?.crew_id) {
-        setAssignCrewId(crRes.crews[0].crew_id);
+      if (!assignCrewId && crRes.crews?.length) {
+        const availCrew = crRes.crews.find((cr: any) => cr.status === "available") || crRes.crews[0];
+        setAssignCrewId(availCrew.crew_id);
       }
     } catch (err: any) {
       setFeedback({ type: "err", text: err?.detail || "Could not load cases & crews" });
@@ -64,6 +68,22 @@ export default function CoordinatorCasesPage() {
     }
   };
 
+  const downloadAuditCsv = async (caseId?: string) => {
+    const token = getStoredToken();
+    const qs = caseId ? `?case_id=${encodeURIComponent(caseId)}` : "";
+    const res = await fetch(`/api/v1/cases/audit/export.csv${qs}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    const text = await res.text();
+    const blob = new Blob([text], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = caseId ? `hydrocommand_audit_${caseId}.csv` : "hydrocommand_case_audit_all.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <AppShell
       title="Case & Crew Management"
@@ -86,15 +106,23 @@ export default function CoordinatorCasesPage() {
 
         {/* Crew Roster */}
         <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 className="text-sm font-bold text-slate-900">Field Crew Capacity &amp; Constraints</h2>
-            <button
-              onClick={load}
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => downloadAuditCsv()}
+                className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <Download className="h-3.5 w-3.5" /> Export Audit CSV
+              </button>
+              <button
+                onClick={load}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
+              </button>
+            </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {crews.map((cr) => (
@@ -165,16 +193,30 @@ export default function CoordinatorCasesPage() {
 
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div className="rounded border border-slate-200 bg-slate-50 p-2.5">
-                    <div className="text-slate-500">Assigned Crew</div>
+                    <div className="text-slate-500">Case Owner</div>
                     <div className="mt-0.5 font-bold text-slate-900">
-                      {selected.assigned_crew_id ? `${selected.assigned_crew_id} (${selected.assigned_crew_name || ""})` : "Unassigned"}
+                      {selected.owner_username || "coordinator"} ({selected.owner_role || "coordinator"})
                     </div>
                   </div>
                   <div className="rounded border border-slate-200 bg-slate-50 p-2.5">
+                    <div className="text-slate-500">Assigned Crew &amp; SLA</div>
+                    <div className="mt-0.5 font-bold text-slate-900">
+                      {selected.assigned_crew_id ? `${selected.assigned_crew_id} (${selected.assigned_crew_name || ""})` : "Unassigned"}
+                      {selected.sla_hours_remaining != null ? ` · SLA ${selected.sla_hours_remaining}h` : ""}
+                    </div>
+                  </div>
+                  <div className="col-span-2 rounded border border-slate-200 bg-slate-50 p-2.5">
                     <div className="text-slate-500">Suspected Issue</div>
                     <div className="mt-0.5 font-bold text-slate-900">{selected.suspected_issue}</div>
                   </div>
                 </div>
+
+                {selected.resolution_code && (
+                  <div className="rounded border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
+                    <strong>Resolution ({selected.resolution_code}):</strong> {selected.resolution_notes || "Closed"}
+                    {selected.closed_at ? ` · Closed ${selected.closed_at}` : ""}
+                  </div>
+                )}
 
                 {selected.instructions && (
                   <div className="rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
@@ -316,6 +358,42 @@ export default function CoordinatorCasesPage() {
                     <div className="mt-1.5 text-xs text-slate-500">
                       No field findings recorded yet. Assigned crew submits updates from the Field Investigation screen.
                     </div>
+                  )}
+                </div>
+
+                {/* Case Audit History */}
+                <div className="border-t border-slate-200 pt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                      <History className="h-3.5 w-3.5 text-sky-700" /> Audit Trail ({selected.audit_history?.length || 0})
+                    </div>
+                    <button
+                      onClick={() => downloadAuditCsv(selected.case_id)}
+                      className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      <Download className="h-3 w-3" /> Case CSV
+                    </button>
+                  </div>
+                  {selected.audit_history && selected.audit_history.length > 0 ? (
+                    <div className="mt-2 max-h-48 overflow-y-auto space-y-1.5">
+                      {selected.audit_history.map((ev: any) => (
+                        <div key={ev.id} className="rounded border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px]">
+                          <div className="flex flex-wrap items-center justify-between gap-1 font-semibold text-slate-800">
+                            <span>
+                              {ev.action} ({ev.from_state || "init"} → {ev.to_state || "—"})
+                            </span>
+                            <span className="font-mono text-[10px] text-slate-500">{ev.actor_username}</span>
+                          </div>
+                          {ev.details && Object.keys(ev.details).length > 0 && (
+                            <div className="mt-0.5 text-slate-600 break-words">
+                              {ev.details.notes || ev.details.resolution_code || ev.details.instructions || JSON.stringify(ev.details)}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="mt-1.5 text-xs text-slate-500">No audit entries yet.</div>
                   )}
                 </div>
               </>

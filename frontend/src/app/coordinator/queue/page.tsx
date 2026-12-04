@@ -198,17 +198,25 @@ function QueueInner() {
                   </div>
                 </div>
 
-                <div className="text-xs leading-relaxed text-slate-700">
-                  {selected.explanation?.plain_summary}
-                </div>
+                {selected.explanation?.recommended_next_step && (
+                  <div className="rounded border border-sky-200 bg-sky-50/70 p-3 text-xs text-sky-950">
+                    <strong>Recommended Safe Next Step:</strong> {selected.explanation.recommended_next_step}
+                  </div>
+                )}
 
                 {selected.conflict_detected && (
                   <div className="flex items-start gap-2 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                     <div>
-                      <strong>Conflicting Signals:</strong>{" "}
-                      {selected.conflict_summary || selected.explanation?.conflicting_evidence?.[0] || "Telemetry vs reports disagree."}
+                      <strong>Where Signals Disagree:</strong>{" "}
+                      {selected.explanation?.what_signals_disagree || selected.explanation?.conflicting_evidence?.[0] || "Telemetry vs citizen reports disagree."}
                     </div>
+                  </div>
+                )}
+
+                {!selected.conflict_detected && selected.explanation?.what_signals_disagree && (
+                  <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                    <strong>Signal Agreement:</strong> {selected.explanation.what_signals_disagree}
                   </div>
                 )}
 
@@ -221,20 +229,24 @@ function QueueInner() {
                   </div>
                 )}
 
-                <div className="rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                <div className="rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-1">
                   <div>
-                    <strong>Uncertainty &amp; Freshness:</strong>{" "}
-                    {selected.explanation?.uncertainty_note || "Standard sensor freshness."}
+                    <strong>Confidence &amp; Caveat:</strong>{" "}
+                    {selected.explanation?.confidence_explanation || "Standard sensor freshness."}
                   </div>
-                  <div className="mt-1 text-[11px] text-slate-500">
-                    Latest Sensor Timestamp (UTC): {selected.data_freshness?.latest_metric_ts || "None"} · Staleness:{" "}
+                  <div className="text-[11px] text-slate-500">
+                    Observation Time (UTC): {selected.data_freshness?.latest_metric_ts || "None"} · Last Live:{" "}
+                    {selected.data_freshness?.last_live_at || "Live"} · Staleness:{" "}
                     {selected.data_freshness?.staleness_minutes ?? 0} min
+                    {selected.data_freshness?.flags_updated_at
+                      ? ` · Flags Overlay: ${selected.data_freshness.flags_updated_at}`
+                      : ""}
                   </div>
                 </div>
 
                 {selected.explanation?.supporting_evidence?.length > 0 && (
                   <div>
-                    <div className="text-xs font-bold text-slate-900">Contributing Factors</div>
+                    <div className="text-xs font-bold text-slate-900">Contributing Factors &amp; Evidence</div>
                     <ul className="mt-1.5 space-y-1.5 text-xs">
                       {selected.explanation.supporting_evidence.map((f: any, i: number) => (
                         <li key={i} className="rounded border border-slate-200 px-3 py-2 text-slate-700">
@@ -245,43 +257,53 @@ function QueueInner() {
                   </div>
                 )}
 
-                {selected.explanation?.alternative_explanations?.length > 0 && (
+                {selected.explanation?.alternatives_considered?.length > 0 && (
                   <div>
-                    <div className="text-xs font-bold text-slate-900">Alternative Explanations</div>
+                    <div className="text-xs font-bold text-slate-900">Alternatives Considered</div>
                     <ul className="mt-1 list-disc pl-4 space-y-1 text-xs text-slate-600">
-                      {selected.explanation.alternative_explanations.map((alt: string, idx: number) => (
+                      {selected.explanation.alternatives_considered.map((alt: string, idx: number) => (
                         <li key={idx}>{alt}</li>
                       ))}
                     </ul>
                   </div>
                 )}
 
-                {selected.recommended_crew && (
+                {selected.crew_recommendation && (
                   <div className="rounded border border-sky-200 bg-sky-50/70 p-3 text-xs">
                     <div className="font-bold text-sky-900">
-                      Recommended Crew Fit: {selected.recommended_crew.crew_id} ({selected.recommended_crew.crew_name})
+                      Recommended Crew Fit:{" "}
+                      {selected.crew_recommendation.recommended_crew_id
+                        ? `${selected.crew_recommendation.recommended_crew_id} (${selected.crew_recommendation.recommended_crew_name || ""})`
+                        : "Manual Coordinator Assignment Required"}
                     </div>
                     <div className="mt-1 text-sky-800">
-                      Shift: {selected.recommended_crew.shift} · Type: {selected.recommended_crew.crew_type}
+                      {selected.crew_recommendation.reason || "Evaluated against shift, zone, skill, and remaining crew capacity."}
                     </div>
                   </div>
                 )}
 
                 {selected.explanation?.bangla_alert && (
                   <div className="rounded border border-slate-200 bg-slate-50 p-3 text-xs">
-                    <div className="font-bold text-slate-800">Bangla Operational Alert</div>
+                    <div className="font-bold text-slate-800">Bangla Operational Alert (বাংলা সতর্কবার্তা)</div>
                     <p className="mt-1 leading-relaxed text-slate-700">{selected.explanation.bangla_alert}</p>
                   </div>
                 )}
 
                 <div className="border-t border-slate-200 pt-3">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                    <ShieldCheck className="h-4 w-4 text-emerald-600" /> Human Decision Boundary
+                    <ShieldCheck className="h-4 w-4 text-emerald-600" /> What Humans Still Have to Decide
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    {selected.explanation?.safety_boundary ||
-                      "Decision-support only: no automatic valve control, billing changes, or unapproved dispatch."}
-                  </p>
+                  {selected.explanation?.human_decision_boundary?.length > 0 ? (
+                    <ul className="mt-1.5 list-disc pl-4 space-y-1 text-[11px] text-slate-600">
+                      {selected.explanation.human_decision_boundary.map((item: string, idx: number) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Decision-support only: no automatic valve control, billing changes, or unapproved dispatch.
+                    </p>
+                  )}
 
                   {canCreateCase ? (
                     <div className="mt-3 space-y-2">

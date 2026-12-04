@@ -317,3 +317,63 @@ def test_security_upload_guards_rbac_and_read_only_mode(client, tokens):
         json={"read_only_mode": False, "disabled_roles": []},
     )
     assert r_ro_off.status_code == 200
+
+
+def test_rulebook_audit_export_banglish_and_json_overlay_upload(client, tokens):
+    """Verify Case Audit CSV export, Banglish mislabeling detection, Mirpur ambiguity, and JSON scenario overlay upload."""
+    # Reset twice to confirm idempotent audit_history (no duplicate synced_from_work_order rows)
+    assert client.post("/api/v1/admin/scenarios/reset", headers=auth_header(tokens["admin"])).status_code == 200
+    assert client.post("/api/v1/admin/scenarios/reset", headers=auth_header(tokens["admin"])).status_code == 200
+
+    r_cases = client.get("/api/v1/cases", headers=auth_header(tokens["coordinator"]))
+    assert r_cases.status_code == 200
+    wo_cases = [c for c in r_cases.json()["cases"] if c["wo_id"] == "WO-8831"]
+    assert len(wo_cases) == 1
+    sync_events = [a for a in wo_cases[0]["audit_history"] if a["action"] == "synced_from_work_order"]
+    assert len(sync_events) == 1
+
+    # Case Audit CSV Export (RBAC: crew forbidden, coordinator/analyst/admin allowed)
+    assert client.get("/api/v1/cases/audit/export.csv", headers=auth_header(tokens["field_crew"])).status_code == 403
+    r_exp = client.get("/api/v1/cases/audit/export.csv", headers=auth_header(tokens["coordinator"]))
+    assert r_exp.status_code == 200
+    assert "entity_type,entity_id,action" in r_exp.text
+    assert "CASE-WO-8831" in r_exp.text
+
+    # Banglish mislabeled-as-en detection on official citizen_reports.csv (RPT-1010 & RPT-1020)
+    r_rep = client.get("/api/v1/reports", headers=auth_header(tokens["nrw_analyst"]))
+    assert r_rep.status_code == 200
+    body = r_rep.json()
+    assert body["summary"]["mislabeled_language_reports"] >= 2
+    by_id = {x["report_id"]: x for x in body["reports"]}
+    assert by_id["RPT-1010"]["detected_language"] == "banglish"
+    assert by_id["RPT-1010"]["language_mislabeled"] is True
+    assert by_id["RPT-1020"]["detected_language"] == "banglish"
+    assert by_id["RPT-1020"]["language_mislabeled"] is True
+
+    # JSON Scenario Overlay upload: Scenario C pressure_feed_status.json validated against official schema
+    from pathlib import Path
+    sc_c_path = Path(__file__).resolve().parents[2] / "data" / "official" / "Data_Pack" / "scenarios" / "scenario_c_stale_pressure" / "pressure_feed_status.json"
+    r_json = client.post(
+        "/api/v1/admin/ingestion/upload",
+        headers=auth_header(tokens["admin"]),
+        data={"entity_type": "pressure_feed_status"},
+        files={"file": ("pressure_feed_status.json", sc_c_path.read_bytes(), "application/json")},
+    )
+    assert r_json.status_code == 200, r_json.text
+    assert r_json.json()["accepted_rows"] == 1
+    assert r_json.json()["rejected_rows"] == 0
+
+    # Invalid JSON overlay is cleanly rejected & logged
+    r_bad_json = client.post(
+        "/api/v1/admin/ingestion/upload",
+        headers=auth_header(tokens["admin"]),
+        data={"entity_type": "pressure_feed_status"},
+        files={"file": ("bad_status.json", b'{"global_ingest_status":"invalid_enum"}', "application/json")},
+    )
+    assert r_bad_json.status_code == 200
+    assert r_bad_json.json()["rejected_rows"] == 1
+    assert r_bad_json.json()["status"] == "rejected"
+
+    # Reset cleanly back to baseline
+    assert client.post("/api/v1/admin/scenarios/reset", headers=auth_header(tokens["admin"])).status_code == 200
+

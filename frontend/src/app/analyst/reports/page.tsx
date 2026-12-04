@@ -85,7 +85,9 @@ export default function AnalystReportsPage() {
             <div className="mt-1 flex items-center gap-1.5 text-sm font-bold text-slate-900">
               <Languages className="h-4 w-4 text-sky-700" /> BN · EN · Banglish
             </div>
-            <div className="text-[11px] text-slate-500">Ambiguous locs: {sum.ambiguous_location_reports ?? 0}</div>
+            <div className="text-[11px] text-slate-500">
+              Ambiguous locs: {sum.ambiguous_location_reports ?? 0} · Mislabeled lang: {sum.mislabeled_language_reports ?? 0}
+            </div>
           </div>
           <div className="rounded-lg border border-slate-200 bg-white p-4 flex flex-col justify-between">
             <div className="text-xs text-slate-500">Clusters ({data?.clusters?.length || 0})</div>
@@ -151,13 +153,25 @@ export default function AnalystReportsPage() {
                       <td className="px-3 py-2.5 font-mono font-semibold text-slate-900">{r.report_id}</td>
                       <td className="px-3 py-2.5">
                         <div className="font-semibold text-slate-900">{r.resolved_dma_id || "Ambiguous"}</div>
+                        {r.location_ambiguous && (
+                          <div className="mt-0.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                            Needs location review
+                          </div>
+                        )}
                         {r.location_override_by && (
                           <div className="text-[11px] text-amber-700">
                             Audited override by {r.location_override_by} (hint: {r.dma_id_hint || "none"})
                           </div>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 uppercase font-mono text-slate-600">{r.language}</td>
+                      <td className="px-3 py-2.5">
+                        <div className="uppercase font-mono text-slate-600">{r.language}</div>
+                        {r.language_mislabeled && (
+                          <div className="mt-0.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                            Detected: {r.detected_language}
+                          </div>
+                        )}
+                      </td>
                       <td className="px-3 py-2.5 max-w-md">
                         <div className="text-slate-800">{r.text}</div>
                         {r.landmark && <div className="mt-0.5 text-[11px] text-slate-500">Landmark: {r.landmark}</div>}

@@ -633,6 +633,48 @@ def api_submit_finding(
     return {"finding_id": finding.id, "case": _serialize_case(case, db)}
 
 
+@router.get("/cases/audit/export.csv")
+def export_case_audit_csv(
+    case_id: Optional[str] = Query(None),
+    current_user: User = Depends(require_roles(["coordinator", "nrw_analyst", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """Export case & work-order audit trail as formula-sanitized CSV."""
+    q = db.query(AuditEvent).filter(AuditEvent.entity_type.in_(["case", "work_order"]))
+    if case_id:
+        q = q.filter(AuditEvent.entity_id == case_id)
+    events = q.order_by(AuditEvent.created_at.desc()).limit(500).all()
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["id", "entity_type", "entity_id", "action", "actor_username", "actor_role", "from_state", "to_state", "details_json", "created_at"])
+
+    def _csv_safe(val: Any) -> Any:
+        s = str(val if val is not None else "")
+        return f"'{s}" if s and s[0] in ("=", "+", "-", "@") else s
+
+    for ev in events:
+        writer.writerow([
+            ev.id,
+            ev.entity_type,
+            _csv_safe(ev.entity_id),
+            _csv_safe(ev.action),
+            _csv_safe(ev.actor_username),
+            _csv_safe(ev.actor_role),
+            _csv_safe(ev.from_state or ""),
+            _csv_safe(ev.to_state or ""),
+            _csv_safe(json.dumps(ev.details or {}, ensure_ascii=False)),
+            ev.created_at.isoformat() if ev.created_at else "",
+        ])
+    buf.seek(0)
+    fname = f"hydrocommand_case_audit_{case_id}.csv" if case_id else "hydrocommand_case_audit_all.csv"
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={fname}"},
+    )
+
+
 @router.get("/crews")
 def list_crews(
     current_user: User = Depends(get_current_user),
@@ -764,9 +806,45 @@ def get_citizen_reports_intelligence(
     clusters = db.query(ComplaintCluster).order_by(ComplaintCluster.raw_report_count.desc()).all()
     dmas = {d.dma_id: d.name for d in db.query(DMA).all()}
 
+    from app.intelligence.nlp import detect_language
+
     total_raw = len(reports)
     dups = sum(1 for r in reports if r.duplicate_of or r.inferred_duplicate_of)
     ambig = sum(1 for r in reports if r.location_ambiguous or r.resolved_dma_id is None)
+    serialized_reports = []
+    mislabeled_count = 0
+    for r in reports:
+        det_lang = detect_language(r.text)
+        reported_lang = (r.language or "").lower()
+        lang_mislabeled = (
+            (det_lang == "banglish" and reported_lang == "en")
+            or (det_lang == "bn" and reported_lang == "en")
+            or (det_lang == "en" and reported_lang == "bn")
+        )
+        if lang_mislabeled:
+            mislabeled_count += 1
+        serialized_reports.append({
+            "report_id": r.report_id,
+            "ts": r.ts.isoformat() if r.ts else None,
+            "channel": r.channel,
+            "text": r.text,
+            "language": r.language,
+            "detected_language": det_lang,
+            "language_mislabeled": lang_mislabeled,
+            "landmark": r.landmark,
+            "dma_id_hint": r.dma_id_hint,
+            "resolved_dma_id": r.resolved_dma_id,
+            "resolved_dma_name": dmas.get(r.resolved_dma_id) if r.resolved_dma_id else None,
+            "location_confidence": r.location_confidence,
+            "location_ambiguous": r.location_ambiguous,
+            "location_override_by": r.location_override_by,
+            "duplicate_of": r.duplicate_of,
+            "inferred_duplicate_of": r.inferred_duplicate_of,
+            "cluster_id": r.cluster_id,
+            "issue_category": r.issue_category,
+            "severity_est": r.severity_est,
+            "source_provenance": r.source_provenance,
+        })
     return {
         "summary": {
             "total_reports": total_raw,
@@ -774,6 +852,7 @@ def get_citizen_reports_intelligence(
             "unique_reports": max(0, total_raw - dups),
             "high_severity_clusters": sum(1 for c in clusters if c.severity_est == "high"),
             "ambiguous_location_reports": ambig,
+            "mislabeled_language_reports": mislabeled_count,
         },
         "clusters": [
             {
@@ -793,29 +872,7 @@ def get_citizen_reports_intelligence(
             }
             for c in clusters
         ],
-        "reports": [
-            {
-                "report_id": r.report_id,
-                "ts": r.ts.isoformat() if r.ts else None,
-                "channel": r.channel,
-                "text": r.text,
-                "language": r.language,
-                "landmark": r.landmark,
-                "dma_id_hint": r.dma_id_hint,
-                "resolved_dma_id": r.resolved_dma_id,
-                "resolved_dma_name": dmas.get(r.resolved_dma_id) if r.resolved_dma_id else None,
-                "location_confidence": r.location_confidence,
-                "location_ambiguous": r.location_ambiguous,
-                "location_override_by": r.location_override_by,
-                "duplicate_of": r.duplicate_of,
-                "inferred_duplicate_of": r.inferred_duplicate_of,
-                "cluster_id": r.cluster_id,
-                "issue_category": r.issue_category,
-                "severity_est": r.severity_est,
-                "source_provenance": r.source_provenance,
-            }
-            for r in reports
-        ],
+        "reports": serialized_reports,
         "dmas": [{"dma_id": k, "name": v} for k, v in sorted(dmas.items())],
     }
 
@@ -1057,16 +1114,178 @@ async def upload_csv_ingest(
 ):
     if get_system_state(db, "read_only_mode", False):
         raise HTTPException(status_code=503, detail="Platform is in read-only degraded mode.")
-    if entity_type not in ("dma_metrics", "citizen_reports", "work_orders", "pressure_events"):
+    json_entities = ("pressure_feed_status", "work_order_update")
+    csv_entities = ("dma_metrics", "citizen_reports", "work_orders", "pressure_events")
+    if entity_type not in csv_entities + json_entities:
         raise HTTPException(status_code=400, detail=f"Unsupported upload entity_type '{entity_type}'.")
     safe_name = Path(file.filename or f"upload_{entity_type}.csv").name
-    if not safe_name.lower().endswith(".csv"):
-        raise HTTPException(status_code=400, detail="Only .csv files are permitted for ingestion upload.")
     raw_bytes = await file.read()
     if len(raw_bytes) == 0:
-        raise HTTPException(status_code=400, detail="Uploaded CSV file is empty.")
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
     if len(raw_bytes) > 5 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Upload exceeds 5 MB limit.")
+
+    if entity_type in json_entities:
+        if not safe_name.lower().endswith(".json"):
+            raise HTTPException(status_code=400, detail=f"Entity '{entity_type}' requires a .json file.")
+        from app.ingestion.validator import OfficialSchemaValidator, parse_iso_utc
+        import uuid
+
+        try:
+            payload = json.loads(raw_bytes.decode("utf-8-sig"))
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid JSON syntax: {exc}")
+
+        validator = OfficialSchemaValidator()
+        verr = validator.validate_record(entity_type, payload)
+        run_id = f"ING-{uuid.uuid4().hex[:10].upper()}"
+        if verr:
+            db.add(
+                IngestionRun(
+                    run_id=run_id,
+                    entity_type=entity_type,
+                    source_name=safe_name,
+                    source_provenance="admin_upload",
+                    triggered_by=current_user.username,
+                    status="rejected",
+                    total_rows=1,
+                    accepted_rows=0,
+                    rejected_rows=1,
+                )
+            )
+            db.add(
+                RejectedRecord(
+                    run_id=run_id,
+                    entity_type=entity_type,
+                    row_number=1,
+                    error_reason=verr,
+                    raw_payload={"source": safe_name},
+                )
+            )
+            db.commit()
+            INGEST_REJECTED_TOTAL.inc(1)
+            return {
+                "run_id": run_id,
+                "entity_type": entity_type,
+                "source_name": safe_name,
+                "status": "rejected",
+                "total_rows": 1,
+                "accepted_rows": 0,
+                "rejected_rows": 1,
+                "error": verr,
+            }
+
+        if entity_type == "pressure_feed_status":
+            set_system_state(db, "global_ingest_status", payload["global_ingest_status"])
+            overlay_dt = datetime.now(timezone.utc)
+            for s in payload["sensors"]:
+                sf = db.query(SensorFeed).filter(SensorFeed.sensor_id == s["sensor_id"]).first()
+                last_live = parse_iso_utc(s["last_live_at"])
+                if sf:
+                    sf.feed_status = s["feed_status"]
+                    sf.last_live_at = last_live
+                    sf.status_updated_at = overlay_dt
+                    sf.source_provenance = "admin_upload"
+                else:
+                    db.add(
+                        SensorFeed(
+                            sensor_id=s["sensor_id"],
+                            dma_id=s["dma_id"],
+                            feed_status=s["feed_status"],
+                            last_live_at=last_live,
+                            status_updated_at=overlay_dt,
+                            source_provenance="admin_upload",
+                        )
+                    )
+            for ov in payload.get("dma_metric_overlay", []):
+                latest_metric = (
+                    db.query(DMAMetric)
+                    .filter(DMAMetric.dma_id == ov["dma_id"])
+                    .order_by(DMAMetric.ts.desc())
+                    .first()
+                )
+                if latest_metric:
+                    merged_flags = sorted(set((latest_metric.data_quality_flags or []) + ov["data_quality_flags"]))
+                    if "stale" in merged_flags and "ok" in merged_flags:
+                        merged_flags.remove("ok")
+                    latest_metric.data_quality_flags = merged_flags
+                    latest_metric.flags_updated_at = parse_iso_utc(ov["ts"])
+        else:
+            wo = db.query(WorkOrder).filter(WorkOrder.wo_id == payload["wo_id"]).first()
+            if not wo:
+                raise HTTPException(status_code=404, detail=f"Work order '{payload['wo_id']}' not found.")
+            prev_status = wo.status
+            preserved_owner = wo.assignee_role
+            closed_dt = parse_iso_utc(payload["closed_at"]) if payload.get("closed_at") else datetime.now(timezone.utc)
+            wo.status = payload["status"]
+            wo.closed_at = closed_dt
+            wo.resolution_code = payload.get("resolution_code")
+            wo.notes = payload.get("notes")
+            wo.assignee_role = preserved_owner
+            linked_case = db.query(Case).filter(Case.wo_id == wo.wo_id).first()
+            if linked_case:
+                prev_c = linked_case.status
+                linked_case.status = "closed" if payload["status"] == "closed" else linked_case.status
+                linked_case.closed_at = closed_dt if payload["status"] == "closed" else linked_case.closed_at
+                linked_case.resolution_code = payload.get("resolution_code")
+                linked_case.resolution_notes = payload.get("notes")
+                db.add(
+                    AuditEvent(
+                        entity_type="case",
+                        entity_id=linked_case.case_id,
+                        action="work_order_json_upload_merged",
+                        actor_username=current_user.username,
+                        actor_role=current_user.role,
+                        from_state=prev_c,
+                        to_state=linked_case.status,
+                        details={
+                            "wo_id": wo.wo_id,
+                            "preserved_assignee_role": preserved_owner,
+                            "resolution_code": wo.resolution_code,
+                            "notes": wo.notes,
+                        },
+                    )
+                )
+            db.add(
+                AuditEvent(
+                    entity_type="work_order",
+                    entity_id=wo.wo_id,
+                    action="work_order_json_upload_merged",
+                    actor_username=current_user.username,
+                    actor_role=current_user.role,
+                    from_state=prev_status,
+                    to_state=wo.status,
+                    details={"preserved_assignee_role": preserved_owner, "resolution_code": wo.resolution_code},
+                )
+            )
+
+        db.add(
+            IngestionRun(
+                run_id=run_id,
+                entity_type=entity_type,
+                source_name=safe_name,
+                source_provenance="admin_upload",
+                triggered_by=current_user.username,
+                status="completed",
+                total_rows=1,
+                accepted_rows=1,
+                rejected_rows=0,
+            )
+        )
+        db.commit()
+        invalidate_queue_cache()
+        return {
+            "run_id": run_id,
+            "entity_type": entity_type,
+            "source_name": safe_name,
+            "status": "completed",
+            "total_rows": 1,
+            "accepted_rows": 1,
+            "rejected_rows": 0,
+        }
+
+    if not safe_name.lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Only .csv files are permitted for tabular ingestion upload.")
     res = ingest_csv_text(
         db=db,
         entity_type=entity_type,

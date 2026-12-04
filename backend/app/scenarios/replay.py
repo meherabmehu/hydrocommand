@@ -70,6 +70,10 @@ def reset_to_baseline(
     settings = get_settings()
 
     # Clear mutable operational & replay tables (crews are upserted in place to preserve User.crew_id FK)
+    db.query(AuditEvent).filter(
+        AuditEvent.entity_type == "case",
+        AuditEvent.action == "synced_from_work_order",
+    ).delete(synchronize_session=False)
     for model in (
         FieldFinding,
         Case,
