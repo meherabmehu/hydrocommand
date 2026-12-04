@@ -49,6 +49,7 @@ app.include_router(router)
 
 
 @app.get("/health")
+@app.get("/api/health")
 def health():
     return {"status": "ok", "service": "hydrocommand-api", "version": settings.app_version}
 
