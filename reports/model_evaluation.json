@@ -1,0 +1,285 @@
+{
+  "generated_at": "2026-12-04T05:19:21.279758+00:00",
+  "compute": "CPU-only",
+  "data_hygiene_guarantees": [
+    "Official scenarios A-E were strictly excluded from all training and tuning.",
+    "ground_truth_tag is excluded from all production inference pipelines.",
+    "Rolling baselines use strictly past observations (t-1 and earlier).",
+    "Train/Val/Test partitions are separated by independent episodes, seeds, and shifted parameter ranges.",
+    "Synthetic results and external DS-07 Slovak WDN results are reported separately."
+  ],
+  "module_1_temporal": {
+    "selected_model": "Calibrated LightGBM + CUSUM/MAD Statistical Hybrid (temporal-lgbm-v1.0)",
+    "features": [
+      "night_flow_pct_change",
+      "night_flow_zscore_mad",
+      "night_flow_ewma_diff",
+      "night_flow_cusum",
+      "night_flow_slope_3d",
+      "night_flow_persistence_days",
+      "apparent_loss_delta_kl",
+      "apparent_loss_zscore_mad",
+      "apparent_loss_ratio_inflow",
+      "is_negative_apparent_loss",
+      "consumption_pct_change",
+      "inflow_pct_change",
+      "inflow_consumption_gap_pct",
+      "night_to_avg_inflow_ratio",
+      "has_billing_batch_flag"
+    ],
+    "validation_selected": {
+      "accuracy": 0.9981,
+      "precision": 0.9901,
+      "recall": 0.9831,
+      "macro_f1": 0.9928,
+      "leak_f1": 0.9866,
+      "pr_auc": 0.9957,
+      "false_alarm_rate": 0.0008,
+      "brier_score": 0.0016,
+      "confusion_matrix": [
+        [
+          9282,
+          7
+        ],
+        [
+          12,
+          699
+        ]
+      ],
+      "threshold": 0.3
+    },
+    "test_comparison": {
+      "statistical_baseline": {
+        "accuracy": 0.9933,
+        "precision": 0.9906,
+        "recall": 0.9244,
+        "macro_f1": 0.9764,
+        "leak_f1": 0.9564,
+        "pr_auc": 0.9785,
+        "false_alarm_rate": 0.0008,
+        "brier_score": 0.0125,
+        "confusion_matrix": [
+          [
+            9199,
+            7
+          ],
+          [
+            60,
+            734
+          ]
+        ],
+        "threshold": 0.45
+      },
+      "isolation_forest_unsupervised": {
+        "accuracy": 0.957,
+        "precision": 0.6564,
+        "recall": 0.9622,
+        "macro_f1": 0.8783,
+        "leak_f1": 0.7804,
+        "pr_auc": 0.9537,
+        "false_alarm_rate": 0.0434,
+        "brier_score": 0.1811,
+        "confusion_matrix": [
+          [
+            8806,
+            400
+          ],
+          [
+            30,
+            764
+          ]
+        ],
+        "threshold": 0.55
+      },
+      "random_forest": {
+        "accuracy": 0.9989,
+        "precision": 0.9937,
+        "recall": 0.9924,
+        "macro_f1": 0.9962,
+        "leak_f1": 0.9931,
+        "pr_auc": 0.997,
+        "false_alarm_rate": 0.0005,
+        "brier_score": 0.0014,
+        "confusion_matrix": [
+          [
+            9201,
+            5
+          ],
+          [
+            6,
+            788
+          ]
+        ],
+        "threshold": 0.5
+      },
+      "calibrated_lightgbm_selected": {
+        "accuracy": 0.9986,
+        "precision": 0.9924,
+        "recall": 0.9899,
+        "macro_f1": 0.9952,
+        "leak_f1": 0.9912,
+        "pr_auc": 0.9973,
+        "false_alarm_rate": 0.0007,
+        "brier_score": 0.0011,
+        "confusion_matrix": [
+          [
+            9200,
+            6
+          ],
+          [
+            8,
+            786
+          ]
+        ],
+        "threshold": 0.3
+      }
+    }
+  },
+  "module_1_external_benchmark": {
+    "dataset": "DS-07 Slovak Multisource Water Network Dataset (Zenodo 15096167)",
+    "split_method": "Chronological 60% train / 40% unseen future test (no shuffling)",
+    "train_hours": 5242,
+    "test_hours": 3495,
+    "test_metrics": {
+      "accuracy": 0.7903,
+      "precision": 0.8985,
+      "recall": 0.8677,
+      "macro_f1": 0.4414,
+      "leak_f1": 0.8829,
+      "pr_auc": 0.8883,
+      "false_alarm_rate": 1.0,
+      "brier_score": 0.1744,
+      "confusion_matrix": [
+        [
+          0,
+          312
+        ],
+        [
+          421,
+          2762
+        ]
+      ],
+      "threshold": 0.5
+    },
+    "note": "External benchmark features differ from official DMA schema; reported independently to validate temporal GBDT generalizability on real WDN SCADA faults."
+  },
+  "module_1_official_holdout": {
+    "source": "Data_Pack/samples/holdout_injection.csv",
+    "all_passed": true,
+    "cases": [
+      {
+        "dma_id": "DMA-BRD-005",
+        "ts": "2025-12-02T00:00:00Z",
+        "injected_night_flow_kl_h": 14.2,
+        "baseline_night_flow_med": 8.5,
+        "predicted_leak_prob": 0.9973,
+        "predicted_leak": true,
+        "expected_tag": "physical_leak_onset",
+        "passed": true
+      },
+      {
+        "dma_id": "DMA-UTT-011",
+        "ts": "2025-12-02T00:00:00Z",
+        "injected_night_flow_kl_h": 11.1,
+        "baseline_night_flow_med": 11.23,
+        "predicted_leak_prob": 0.0008,
+        "predicted_leak": false,
+        "expected_tag": "ok",
+        "passed": true
+      }
+    ]
+  },
+  "module_2_hydraulic": {
+    "selected_model": "Multi-Cause LightGBM Classifier (hydraulic-multicause-lgbm-v1.0)",
+    "classes": [
+      "billing_artifact",
+      "combined_stress",
+      "heat_demand_surge",
+      "normal",
+      "physical_leak"
+    ],
+    "validation": {
+      "accuracy": 0.9895,
+      "macro_f1": 0.9312
+    },
+    "test_comparison": {
+      "logistic_regression_baseline": {
+        "accuracy": 0.9565,
+        "macro_f1": 0.8694
+      },
+      "lightgbm_selected": {
+        "accuracy": 0.9885,
+        "macro_f1": 0.9464,
+        "per_class_f1": {
+          "billing_artifact": 1.0,
+          "combined_stress": 0.9029,
+          "heat_demand_surge": 0.8673,
+          "normal": 0.9958,
+          "physical_leak": 0.966
+        },
+        "confusion_matrix": [
+          [
+            46,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            186,
+            0,
+            0,
+            27
+          ],
+          [
+            0,
+            0,
+            245,
+            46,
+            0
+          ],
+          [
+            0,
+            0,
+            29,
+            8840,
+            0
+          ],
+          [
+            0,
+            13,
+            0,
+            0,
+            568
+          ]
+        ]
+      }
+    }
+  },
+  "module_3_nlp": {
+    "selected_model": "Word+Char-WB TF-IDF + LogisticRegression (nlp-multilingual-tfidf-v1.0)",
+    "training_records": 801,
+    "test_records": 271,
+    "sources_used": {
+      "DS-12_nyc_dep": 800,
+      "curated_bn_en_banglish": 272
+    },
+    "test_metrics": {
+      "accuracy": 0.8893,
+      "macro_f1": 0.8116,
+      "per_class_f1": {
+        "low_pressure": 0.7059,
+        "no_water": 0.7397,
+        "suspected_leak": 0.9614,
+        "water_quality_or_other": 0.8395
+      }
+    },
+    "duplicate_detection_eval": {
+      "pairs_evaluated": 10,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  }
+}

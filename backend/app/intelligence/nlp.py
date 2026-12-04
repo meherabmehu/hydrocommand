@@ -1,0 +1,376 @@
+from datetime import datetime, timezone
+from pathlib import Path
+import re
+from typing import Any, Optional
+import joblib
+import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.db.models import CitizenReport, ComplaintCluster, DMA, LandmarkGazetteer
+from app.intelligence.features import ensure_utc
+
+
+AMBIGUOUS_TOKENS = {"mirpur", "মিরপুর", "dhaka", "ঢাকা", "wasa", "ওয়াসা"}
+
+LEXICON_SEVERITY = {
+    "no_water": "high",
+    "suspected_leak": "high",
+    "low_pressure": "medium",
+    "water_quality_or_other": "low",
+}
+
+
+def _normalize_text(text: str) -> str:
+    t = text.lower().strip()
+    t = re.sub(r"[^\w\s\u0980-\u09FF-]", " ", t)
+    t = re.sub(r"\s+", " ", t)
+    return t
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    p1, p2 = np.radians(lat1), np.radians(lat2)
+    dp, dl = np.radians(lat2 - lat1), np.radians(lon2 - lon1)
+    a = np.sin(dp / 2) ** 2 + np.cos(p1) * np.cos(p2) * np.sin(dl / 2) ** 2
+    return float(2 * r * np.arcsin(np.sqrt(a)))
+
+
+class CitizenReportNLPIntelligence:
+    """
+    Module 3: Multilingual Citizen Report Intelligence (Bangla, English, Banglish).
+    - Classifies complaint issue category using trained Word+Char TF-IDF + LogisticRegression
+    - Resolves DMA via hint -> landmark_gazetteer aliases -> coordinates, preserving ambiguity
+    - Performs 2-stage deduplication (explicit duplicate_of + char n-gram cosine + temporal window)
+      WITHOUT deleting original reports
+    - Persists clusters and emits per-DMA raw vs independent evidence summaries
+    """
+
+    def __init__(self, artifacts_dir: Optional[Path] = None):
+        self.artifacts_dir = artifacts_dir or get_settings().artifacts_dir
+        self.artifact = None
+        self.model_version = "nlp-lexicon-fallback-v1.0"
+        self.load_error: Optional[str] = None
+        self._load()
+
+    def _load(self):
+        path = self.artifacts_dir / "nlp_model.joblib"
+        if path.exists():
+            try:
+                self.artifact = joblib.load(path)
+                self.model_version = self.artifact.get("model_version", "nlp-multilingual-tfidf-v1.0")
+                self.load_error = None
+            except Exception as exc:
+                self.artifact = None
+                self.load_error = str(exc)
+        else:
+            self.load_error = "Model artifact nlp_model.joblib not found"
+
+    @property
+    def is_model_available(self) -> bool:
+        return self.artifact is not None
+
+    def classify_text(self, text: str) -> tuple[str, str]:
+        low = _normalize_text(text)
+        # Strong domain keyword overrides for short Banglish/Bangla phrases
+        if any(k in low for k in ["পানি নেই", "পানি নাই", "পানি আসে না", "no water", "line dry", "pani nei", "pani nai"]):
+            return "no_water", "high"
+        if any(k in low for k in ["চাপ", "trickle", "low pressure", "pani kom", "প্রেসার", "pressure"]):
+            return "low_pressure", "medium"
+        if any(k in low for k in ["ফেটে", "লিক", "leak", "burst", "gushing", "pipe fete"]):
+            return "suspected_leak", "high"
+
+        if self.artifact is not None:
+            pipe = self.artifact["pipeline"]
+            cat = str(pipe.predict([text])[0])
+            return cat, LEXICON_SEVERITY.get(cat, "medium")
+
+        return "low_pressure", "medium"
+
+    def resolve_location(
+        self,
+        report: CitizenReport,
+        gazetteer: list[LandmarkGazetteer],
+        dmas: dict[str, DMA],
+    ) -> tuple[Optional[str], float, bool]:
+        """Resolve report DMA using manual override -> dma_id_hint -> gazetteer aliases -> lat/lon."""
+        if report.location_override_by and report.resolved_dma_id:
+            return report.resolved_dma_id, 0.98, False
+
+        if report.dma_id_hint and report.dma_id_hint in dmas:
+            return report.dma_id_hint, 0.90, False
+
+        # Search landmark + text against gazetteer aliases
+        search_blob = _normalize_text(f"{report.landmark or ''} {report.text or ''}")
+        matched_dmas = set()
+        for entry in gazetteer:
+            candidates = [entry.landmark] + list(entry.aliases or [])
+            for alias in candidates:
+                norm_alias = _normalize_text(alias)
+                if norm_alias and norm_alias in search_blob:
+                    matched_dmas.add(entry.dma_id)
+                    break
+
+        if len(matched_dmas) == 1:
+            return next(iter(matched_dmas)), 0.78, False
+        if len(matched_dmas) > 1:
+            return None, 0.30, True
+
+        # Check explicit ambiguous bare region terms (e.g. 'Mirpur' alone matches MDP-007 & MDP-019)
+        tokens = set(search_blob.split())
+        if tokens.intersection({"mirpur", "মিরপুর"}):
+            return None, 0.25, True
+
+        # Coordinate nearest-centroid fallback within 2.5 km
+        if report.lat is not None and report.lon is not None:
+            best_dma, best_dist = None, 999.0
+            for dma_id, dma in dmas.items():
+                d = _haversine_km(report.lat, report.lon, dma.centroid_lat, dma.centroid_lon)
+                if d < best_dist:
+                    best_dist = d
+                    best_dma = dma_id
+            if best_dma and best_dist <= 2.5:
+                return best_dma, round(max(0.50, 0.85 - best_dist * 0.12), 2), False
+
+        return None, 0.15, True
+
+    def process_all_reports(self, db: Session, replay_clock: datetime) -> dict[str, Any]:
+        """
+        Analyze, resolve, deduplicate, and cluster all reports up to replay_clock.
+        Preserves every original CitizenReport row; updates cluster linkage and ComplaintCluster table.
+        """
+        clock = ensure_utc(replay_clock)
+        dmas = {d.dma_id: d for d in db.query(DMA).all()}
+        gazetteer = db.query(LandmarkGazetteer).all()
+        reports = (
+            db.query(CitizenReport)
+            .order_by(CitizenReport.ts.asc(), CitizenReport.report_id.asc())
+            .all()
+        )
+        # Keep only reports at or before replay clock (or within +12h window if clock is baseline)
+        active_reports = [r for r in reports if ensure_utc(r.ts) <= clock]
+
+        if not active_reports:
+            return {"per_dma": {}, "clusters": [], "ambiguous_count": 0, "total_reports": 0}
+
+        # 1. Classify and resolve location for every report
+        for r in active_reports:
+            cat, sev = self.classify_text(r.text)
+            r.issue_category = cat
+            r.severity_est = sev
+            dma_id, loc_conf, is_ambig = self.resolve_location(r, gazetteer, dmas)
+            r.resolved_dma_id = dma_id
+            r.location_confidence = loc_conf
+            r.location_ambiguous = is_ambig
+            r.inferred_duplicate_of = None
+
+        # 2. Compute char n-gram cosine similarity matrix for semantic/cross-report dedup
+        texts = [_normalize_text(r.text) for r in active_reports]
+        vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)
+        try:
+            tfidf_mat = vec.fit_transform(texts)
+            sim_mat = (tfidf_mat @ tfidf_mat.T).toarray()
+        except ValueError:
+            sim_mat = np.eye(len(active_reports))
+
+        # 3. 2-Stage Deduplication (Explicit duplicate_of + Inferred same-DMA/near-time/text similarity)
+        report_by_id = {r.report_id: r for r in active_reports}
+        dup_threshold = (self.artifact or {}).get("dup_similarity_threshold", 0.42)
+
+        for i, r in enumerate(active_reports):
+            if r.duplicate_of and r.duplicate_of in report_by_id:
+                continue  # Already explicitly linked
+            # Look back at earlier reports in same DMA within 6 hours
+            for j in range(i):
+                prev = active_reports[j]
+                if r.resolved_dma_id != prev.resolved_dma_id:
+                    continue
+                dt_hours = abs((ensure_utc(r.ts) - ensure_utc(prev.ts)).total_seconds()) / 3600.0
+                if dt_hours > 6.0:
+                    continue
+                same_text = _normalize_text(r.text) == _normalize_text(prev.text)
+                sim = float(sim_mat[i, j])
+                same_social_burst = (
+                    r.channel == "social"
+                    and prev.channel == "social"
+                    and r.issue_category == prev.issue_category
+                    and dt_hours <= 0.5
+                    and sim >= 0.28
+                )
+                if same_text or sim >= dup_threshold or same_social_burst:
+                    root_id = prev.duplicate_of or prev.inferred_duplicate_of or prev.report_id
+                    r.inferred_duplicate_of = root_id
+                    break
+
+        # 4. Group into operational clusters by (resolved_dma_id, issue_category)
+        clusters_map: dict[tuple[Optional[str], str], list[CitizenReport]] = {}
+        for r in active_reports:
+            key = (r.resolved_dma_id, r.issue_category or "low_pressure")
+            clusters_map.setdefault(key, []).append(r)
+
+        db.query(ComplaintCluster).delete()
+        cluster_rows = []
+        per_dma: dict[str, dict[str, Any]] = {}
+
+        for idx, ((dma_id, cat), group) in enumerate(sorted(clusters_map.items(), key=lambda x: (x[0][0] or "ZZZ", x[0][1])), start=1):
+            cid = f"CLU-{dma_id or 'AMBIG'}-{idx:02d}"
+            raw_cnt = len(group)
+            dup_cnt = sum(1 for r in group if r.duplicate_of or r.inferred_duplicate_of)
+            # Independent evidence counts unique non-duplicate reports, weighting multi-channel diversity
+            unique_reports = [r for r in group if not (r.duplicate_of or r.inferred_duplicate_of)]
+            channels = {r.channel for r in unique_reports}
+            indep_cnt = max(1, len(unique_reports))
+            # If all reports are social-only burst in <30 min, discount independent witness count conservatively
+            span_mins = (ensure_utc(group[-1].ts) - ensure_utc(group[0].ts)).total_seconds() / 60.0
+            if channels == {"social"} and raw_cnt >= 4 and span_mins <= 45:
+                indep_cnt = min(indep_cnt, max(2, int(np.ceil(len(unique_reports) * 0.6))))
+
+            avg_loc_conf = float(np.mean([r.location_confidence for r in group]))
+            sev = "high" if any(r.severity_est == "high" for r in group) else "medium"
+            is_ambig = dma_id is None or any(r.location_ambiguous for r in group)
+
+            for r in group:
+                r.cluster_id = cid
+
+            cl = ComplaintCluster(
+                cluster_id=cid,
+                dma_id=dma_id,
+                issue_category=cat,
+                raw_report_count=raw_cnt,
+                independent_evidence_count=indep_cnt,
+                duplicate_count=dup_cnt,
+                severity_est=sev,
+                mapping_reliability=round(avg_loc_conf, 3),
+                is_ambiguous=is_ambig,
+                representative_text=group[0].text,
+                first_ts=ensure_utc(group[0].ts),
+                last_ts=ensure_utc(group[-1].ts),
+            )
+            db.add(cl)
+            cluster_rows.append(cl)
+
+            if dma_id:
+                entry = per_dma.setdefault(
+                    dma_id,
+                    {
+                        "raw_report_count": 0,
+                        "independent_evidence_count": 0,
+                        "duplicate_count": 0,
+                        "channels": set(),
+                        "categories": [],
+                        "clusters": [],
+                        "mapping_reliabilities": [],
+                        "latest_report_ts": None,
+                        "sample_texts": [],
+                    },
+                )
+                entry["raw_report_count"] += raw_cnt
+                entry["independent_evidence_count"] += indep_cnt
+                entry["duplicate_count"] += dup_cnt
+                entry["channels"].update(r.channel for r in group)
+                entry["categories"].append(cat)
+                entry["clusters"].append({
+                    "cluster_id": cid,
+                    "issue_category": cat,
+                    "raw_count": raw_cnt,
+                    "independent_count": indep_cnt,
+                    "duplicate_count": dup_cnt,
+                    "severity": sev,
+                    "representative_text": group[0].text,
+                })
+                entry["mapping_reliabilities"].append(avg_loc_conf)
+                entry["sample_texts"].append(group[0].text)
+                last_iso = ensure_utc(group[-1].ts).isoformat()
+                if not entry["latest_report_ts"] or last_iso > entry["latest_report_ts"]:
+                    entry["latest_report_ts"] = last_iso
+
+        db.commit()
+
+        return {
+            "per_dma": per_dma,
+            "ambiguous_count": sum(1 for r in active_reports if r.location_ambiguous),
+            "total_reports": len(active_reports),
+            "total_duplicates": sum(1 for r in active_reports if r.duplicate_of or r.inferred_duplicate_of),
+        }
+
+    def evaluate_dma(
+        self,
+        dma_id: str,
+        nlp_summary: dict[str, Any],
+        force_unavailable: bool = False,
+    ) -> dict[str, Any]:
+        if force_unavailable:
+            return {
+                "role": "citizen_report_nlp",
+                "status": "unavailable",
+                "fallback_used": True,
+                "model_version": "role-unavailable",
+                "report_signal_score": None,
+                "reliability": 0.0,
+                "raw_report_count": 0,
+                "independent_evidence_count": 0,
+                "duplicate_count": 0,
+                "evidence": ["Citizen report NLP service is currently unavailable."],
+            }
+
+        entry = (nlp_summary.get("per_dma") or {}).get(dma_id)
+        if not entry:
+            return {
+                "role": "citizen_report_nlp",
+                "status": "ok",
+                "fallback_used": not self.is_model_available,
+                "model_version": self.model_version,
+                "report_signal_score": 0.0,
+                "reliability": 0.70,
+                "raw_report_count": 0,
+                "independent_evidence_count": 0,
+                "duplicate_count": 0,
+                "duplicate_ratio": 0.0,
+                "channels": [],
+                "clusters": [],
+                "evidence": ["No citizen complaints mapped to this DMA in the active window."],
+            }
+
+        raw_cnt = entry["raw_report_count"]
+        indep_cnt = entry["independent_evidence_count"]
+        dup_cnt = entry["duplicate_count"]
+        dup_ratio = dup_cnt / max(1, raw_cnt)
+        channels = sorted(entry["channels"])
+        channel_diversity_bonus = 0.12 if len(channels) >= 2 else 0.0
+
+        # Score driven by INDEPENDENT evidence count, NOT inflated by viral duplicates!
+        base_score = float(np.clip(indep_cnt / 6.0, 0.0, 0.85) + channel_diversity_bonus)
+        report_score = round(float(np.clip(base_score, 0.0, 0.95)), 4)
+
+        avg_map_rel = float(np.mean(entry["mapping_reliabilities"]))
+        # High duplicate ratio lowers report reliability (viral amplification guard)
+        reliability = avg_map_rel * (1.0 - 0.35 * dup_ratio)
+        if len(channels) >= 2:
+            reliability = min(0.88, reliability + 0.08)
+        reliability = round(float(np.clip(reliability, 0.25, 0.88)), 3)
+
+        evidence = [
+            f"{raw_cnt} citizen report(s) received across {', '.join(channels)} — deduplicated to {indep_cnt} independent evidence item(s) ({dup_cnt} duplicate/repeated removed, {dup_ratio*100:.0f}% duplication)."
+        ]
+        if dup_cnt >= 3:
+            evidence.append(
+                "High duplicate rate detected; viral/repeated social posts are treated as verification prompts rather than proof of a physical leak."
+            )
+
+        return {
+            "role": "citizen_report_nlp",
+            "status": "ok" if self.is_model_available else "degraded_fallback",
+            "fallback_used": not self.is_model_available,
+            "model_version": self.model_version,
+            "report_signal_score": report_score,
+            "reliability": reliability,
+            "raw_report_count": raw_cnt,
+            "independent_evidence_count": indep_cnt,
+            "duplicate_count": dup_cnt,
+            "duplicate_ratio": round(dup_ratio, 3),
+            "channels": channels,
+            "clusters": entry["clusters"],
+            "latest_report_ts": entry["latest_report_ts"],
+            "evidence": evidence,
+        }
