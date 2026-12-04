@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+npm-debug.log*
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Local runtime databases & logs
+*.db
+*.sqlite
+*.sqlite3
+*.log
+backend/data/*.db
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Raw external datasets (keep manifests & compact processed metadata, ignore large downloads)
+data/external/raw/
+data/external/*.zip
+data/external/*.tar.gz
+data/synthetic/*.parquet
+data/synthetic/episodes_*.csv
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
