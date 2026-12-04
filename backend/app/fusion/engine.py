@@ -351,9 +351,11 @@ class AdaptiveFusionEngine:
             or h_out.get("staleness_minutes", 0) > 30
         )
 
-        # Conflict Detection: Citizen report surge while SCADA night flow & hydraulic metrics stay flat
+        # Conflict Detection: Citizen report surge while SCADA night flow & hydraulic water balance stay flat
         report_surge = (n_out.get("raw_report_count", 0) >= 4) or (n_out.get("independent_evidence_count", 0) >= 3)
-        scada_flat = (t_prob is not None and t_prob < 0.28) and ("physical_leak" not in h_causes and "combined_stress" not in h_causes)
+        nf_flat = abs(float(t_out.get("night_flow_pct_change") or 0.0)) < 6.0
+        al_flat = float(t_out.get("apparent_loss_delta_kl") or 0.0) < 15.0
+        scada_flat = (t_prob is not None and t_prob < 0.30) and nf_flat and al_flat
         conflict_detected = False
         conflict_type = None
 
